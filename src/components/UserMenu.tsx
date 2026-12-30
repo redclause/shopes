@@ -58,7 +58,7 @@ export default function UserMenu({ name, email, image, signOutAction }: UserMenu
             <span className={styles.identityAvatar}>
               {image ? <img src={image} alt="" referrerPolicy="no-referrer" /> : <CircleUserRound size={22} />}
             </span>
-            <span className={styles.identityCopy}><strong>{name}</strong><small>{email || "Google account"}</small><em>Personal workspace · Free plan</em></span>
+            <span className={styles.identityCopy}><strong>{name}</strong><small>{email || "Shopes account"}</small><em>Personal workspace · Free plan</em></span>
           </div>
           <div className={styles.divider} />
           <span className={styles.sectionLabel}>WORKSPACE</span>
@@ -69,7 +69,7 @@ export default function UserMenu({ name, email, image, signOutAction }: UserMenu
           ))}
           <div className={styles.divider} />
           <span className={styles.sectionLabel}>ACCOUNT</span>
-          <div className={styles.accountDetail}><UserRound size={15} aria-hidden="true" /><span>{email || "Signed in with Google"}</span></div>
+          <div className={styles.accountDetail}><UserRound size={15} aria-hidden="true" /><span>{email || "Signed in to Shopes"}</span></div>
           <form action={signOutAction}>
             <button className={styles.signOut} type="submit"><LogOut size={16} aria-hidden="true" /> Sign out</button>
           </form>

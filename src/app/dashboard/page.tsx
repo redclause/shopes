@@ -1,3 +1,5 @@
+import MetaCatalog from "../../components/MetaCatalog";
+import { metaConfig, metaCookie, flowCookie } from "../../lib/meta-session";
 import type { Metadata } from "next";
 import { auth, signOut } from "../../../auth";
 import { redirect } from "next/navigation";
@@ -43,6 +45,7 @@ export default async function DashboardPage() {
     redirect("/login?callbackUrl=%2Fdashboard");
   }
 
+  const provider = "loginProvider" in session && session.loginProvider === "facebook" ? "Facebook" : "Google";
   const user = session.user;
   const displayName = user.name?.trim() || user.email?.split("@")[0] || "Shopes user";
   const initials = displayName
@@ -54,6 +57,9 @@ export default async function DashboardPage() {
 
   async function signOutAction() {
     "use server";
+    const jar = await cookies();
+    jar.delete(metaCookie);
+    jar.delete(flowCookie);
     await signOut({ redirectTo: "/" });
   }
 
@@ -96,7 +102,7 @@ export default async function DashboardPage() {
 
           <div className={styles.account}>
             <span className={styles.avatar} aria-hidden="true">{initials}</span>
-            <span className={styles.accountText}><strong>{displayName}</strong><small>{user.email || "Google account"}</small></span>
+            <span className={styles.accountText}><strong>{displayName}</strong><small>{user.email || provider + " account"}</small></span>
             <form action={signOutAction}>
               <button className={styles.signOut} type="submit" aria-label={t("signOut") + " of Shopes"} title={t("signOut")}><LogOut size={16} /></button>
             </form>
@@ -129,6 +135,7 @@ export default async function DashboardPage() {
             <span className={styles.noticeStatus}><CheckCircle2 size={14} /> Account connected</span>
           </div>
 
+          {metaConfig() && <MetaCatalog />}
           <QueryReport dashboard />
 
           <section className={styles.section} id="projects" aria-labelledby="projects-title">
@@ -153,7 +160,7 @@ export default async function DashboardPage() {
 
           <section className={styles.accountPanel} aria-labelledby="account-title">
             <div className={styles.accountPanelIcon}><Settings2 size={18} /></div>
-            <div className={styles.accountPanelCopy}><h2 id="account-title">Your account</h2><p>{user.email || "Google account"} · Signed in with Google. Dedicated account settings are planned for the next phase.</p></div>
+            <div className={styles.accountPanelCopy}><h2 id="account-title">Your account</h2><p>{user.email || provider + " account"} · Signed in with {provider}. Dedicated account settings are planned for the next phase.</p></div>
             <form action={signOutAction}><button className={styles.secondaryButton} type="submit"><LogOut size={15} /> Sign out</button></form>
           </section>
 

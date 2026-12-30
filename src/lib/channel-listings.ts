@@ -1,7 +1,12 @@
-// Server-only, single-merchant pilot. Never accept credentials or upstream URLs from the client.
+// Server-only. Shared listing readers and a separately gated single-merchant pilot.
 import { createHmac } from "node:crypto";
 type Config = Record<string, string | undefined>;
-type Listing = { sku: string; title: string };
+export type Listing = {
+  sku: string;
+  title: string;
+  price?: string;
+  availability?: string;
+};
 type Page = { items: Listing[]; cursor?: string };
 const fields = {
   meta: ["META_CATALOG_ID", "META_CATALOG_TOKEN"],
@@ -29,7 +34,11 @@ function identifier(input: unknown) {
 function title(input: unknown) {
   return typeof input === "string" ? input.trim().slice(0, 1000) : "";
 }
-async function read(url: URL, options: RequestInit, signal: AbortSignal) {
+export async function read(
+  url: URL,
+  options: RequestInit,
+  signal: AbortSignal,
+) {
   const response = await fetch(url, {
     ...options,
     signal,
@@ -56,7 +65,7 @@ async function read(url: URL, options: RequestInit, signal: AbortSignal) {
   }
   return JSON.parse(content + decoder.decode());
 }
-async function meta(
+export async function meta(
   env: Config,
   cursor: string,
   signal: AbortSignal,
@@ -64,7 +73,7 @@ async function meta(
   const url = new URL(
     "https://graph.facebook.com/v25.0/" + env.META_CATALOG_ID + "/products",
   );
-  url.searchParams.set("fields", "retailer_id,name");
+  url.searchParams.set("fields", "retailer_id,name,price,availability");
   url.searchParams.set("limit", "100");
   if (cursor) url.searchParams.set("after", cursor);
   const result = await read(
@@ -77,10 +86,21 @@ async function meta(
   const after = result.paging?.cursors?.after;
   if (result.paging?.next && !after) throw Error();
   return {
-    items: result.data.map((row: { retailer_id: string; name: string }) => ({
-      sku: identifier(row.retailer_id),
-      title: title(row.name),
-    })),
+    items: result.data.map(
+      (row: {
+        retailer_id: string;
+        name: string;
+        price?: string;
+        availability?: string;
+      }) => ({
+        sku: identifier(row.retailer_id),
+        title: title(row.name),
+        ...(typeof row.price === "string" ? { price: title(row.price) } : {}),
+        ...(typeof row.availability === "string"
+          ? { availability: title(row.availability) }
+          : {}),
+      }),
+    ),
     cursor: result.paging?.next ? after : undefined,
   };
 }
@@ -170,6 +190,10 @@ export async function channelListings(
   if (!channel || !enabled.includes(channel))
     return reply(400, "Choose a configured channel.");
   const load = channel === "meta" ? meta : tiktok;
+  return scanListings(load, env);
+}
+
+export async function scanListings(load: typeof meta, env: Config) {
   const signal = AbortSignal.timeout(20000);
   const seen = new Set<string>(),
     cursors = new Set<string>();
