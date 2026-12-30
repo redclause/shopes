@@ -248,3 +248,24 @@ export function auditCatalog(products: ReturnType<typeof catalog>) {
     return { id, product, issues };
   });
 }
+
+export function compareListings(
+  store: ReturnType<typeof catalog>,
+  listings: { sku: string; title: string }[],
+) {
+  const bySku = new Map(listings.map((item) => [item.sku, item.title]));
+  return Array.from(new Set([...store.keys(), ...bySku.keys()]), (sku) => {
+    const product = store.get(sku);
+    const listed = bySku.get(sku);
+    const check = !product
+      ? "Only in channel response"
+      : listed === undefined
+        ? "Only in store data"
+        : !product.title || !listed
+          ? "Missing title"
+          : product.title !== listed
+            ? "Title differs"
+            : "Matched";
+    return { sku, store: product?.title, listed, check };
+  });
+}

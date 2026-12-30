@@ -14,7 +14,7 @@ Use English headers, UTF-8, at most 5 MB and 25,000 rows per file. Extract CSVs 
 - Backlink Maker accepts Search Console Links exports with Linking page or Source URL, optional Target URL, Last crawled or Discovered. Supply an exact destination if absent. Verify sends that source and target to the existing authenticated checker. Only fetched HTML can be checked. Google samples cannot establish a complete backlink history.
 - Product Intelligence compares two exports or one public store and an export. Use SKU, title, price, currency, availability. Supply the same ID scheme on both sides. Flat JSON arrays, CSV, TSV and RSS/Atom feeds are supported. For channel-specific spreadsheets, export to CSV and normalize headers. Use one row per SKU. Unknown data is flagged. Differences in export coverage are not proof of missing inventory.
 - Public reads are browser requests to the Shopify Storefront API (myshopify.com) or WooCommerce Store API (simple products). Cross-origin policy, storefront permissions and market context may limit results. Maximum ten pages, 20 Shopify products per page with 15 variants or 50 WooCommerce products per page. Use exports for larger stores. No private credentials are accepted.
-- Facebook Marketplace, Meta Shops, TikTok Shop and other channel names label user-provided feeds. Direct account integrations require separate approval and are not enabled.
+- Facebook Marketplace, Meta Shops, TikTok Shop and other channel names label user-provided feeds. Optional account reads are limited to the merchant pilot below.
 
 Run node --test tests/store-reports.test.mjs with Node 24. Before releasing, test consent and revocation with a real authorized property, compare the same dates with Search Console and verify public reads against the merchant's own store.
 
@@ -35,3 +35,17 @@ Dashboard and Keyword Research summarize only the loaded rows after filtering. T
 Backlink checker also accepts one public source URL and destination without a file. It uses the same signed-in HTML verification endpoint. Avoid private URL parameters.
 
 Upload a channel catalog alone to review missing titles, unrecognized prices or currencies, zero prices and unknown stock. The parser also accepts SKU ID, Item ID, Product Title, Selling Price, Inventory Status, Available Quantity and Stock Quantity. These are export checks, not marketplace approval or direct account access.
+
+## Private channel listing pilot
+
+Disabled by default. Enable only on a private staging deployment for one merchant. Set SHOPES_CHANNEL_PILOT=true and SHOPES_CHANNEL_OWNER to the exact signed-in merchant email. Configure each provider separately using server secrets. Never put tokens in the browser, repository, screenshots or NEXT_PUBLIC variables.
+
+- For Facebook Shops and Instagram Shopping, set META_CATALOG_ID and META_CATALOG_TOKEN for the merchant's authorized Meta product catalog. The Graph API v25.0 products edge reads retailer_id and name. Both selectors read that same catalog. This cannot establish which items are published on an individual surface. Personal Marketplace listings still need an export.
+- For TikTok Shop, use an authorized seller application with product read access. Set TIKTOK_SHOP_APP_KEY, TIKTOK_SHOP_APP_SECRET, TIKTOK_SHOP_CIPHER and TIKTOK_SHOP_TOKEN. Search Products 202309 requests active listings and flattens seller_sku variants. Access tokens are provisioned and rotated by the operator. There is no self-service OAuth onboarding or refresh.
+- In Product Intelligence, select the channel and use the Read button. Compare store SKUs with channel identifiers. Differences describe these two responses only. Live reads compare titles and coverage, while the separate export workflow also compares prices and stock. No order or customer data is requested.
+- The server reads up to ten pages of 100 products and 5,000 variants per scan with a 20-second deadline. Missing or duplicate identifiers, upstream errors and over-limit responses fail the scan. Live results are held in page memory. Clear live data or leave the page to discard them.
+- Before release, test authorized access, expiry and revocation against each merchant account, verify SKU samples and pagination, ensure infrastructure logging excludes credentials and query strings, and check that a second user cannot read data. Remove the pilot flag and revoke provider tokens to disable the integration. Do not enable for multiple tenants without per-merchant credentials and authorization.
+
+API references
+- https://developers.facebook.com/docs/marketing-api/reference/product-catalog/products/
+- https://partner.tiktokshop.com/docv2/page/6503081a56e2bb0289dd6d7d

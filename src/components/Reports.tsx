@@ -4,6 +4,7 @@ import {
   catalog,
   queryTotals,
   auditCatalog,
+  compareListings,
   compare,
   links,
   queries,
@@ -886,6 +887,138 @@ function PublicStore({ set }: { set: (data: Feed | null) => void }) {
     </>
   );
 }
+function ListingCheck({
+  provider,
+  store,
+}: {
+  provider: string;
+  store: Feed | null;
+}) {
+  const [enabled, enable] = useState(false);
+  const [items, show] = useState<{ sku: string; title: string }[] | null>(null);
+  const [busy, wait] = useState(false);
+  const [error, warn] = useState("");
+  const [issues, only] = useState(false);
+  const pending = useRef<AbortController | null>(null);
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch("/api/channel-listings", {
+      cache: "no-store",
+      signal: controller.signal,
+    })
+      .then(async (r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (!controller.signal.aborted)
+          enable(data?.enabled?.includes(provider) === true);
+      })
+      .catch(() => {});
+    return () => {
+      controller.abort();
+      pending.current?.abort();
+    };
+  }, [provider]);
+  async function scan() {
+    const controller = new AbortController();
+    pending.current = controller;
+    wait(true);
+    warn("");
+    show(null);
+    only(false);
+    try {
+      const response = await fetch("/api/channel-listings", {
+        method: "POST",
+        cache: "no-store",
+        signal: controller.signal,
+        headers: { "x-shopes-channel": provider },
+      });
+      const data = await response.json();
+      if (controller.signal.aborted) return;
+      if (!response.ok || !Array.isArray(data.rows))
+        return warn(data.message || "Unable to read the catalog.");
+      show(data.rows);
+    } catch {
+      if (!controller.signal.aborted)
+        warn("Could not load listings. Retry or use a file.");
+    } finally {
+      if (!controller.signal.aborted) wait(false);
+    }
+  }
+  const results = useMemo(
+    () =>
+      items?.length && store ? compareListings(store.products, items) : [],
+    [store, items],
+  );
+  if (!enabled) return null;
+  const name =
+    provider === "meta" ? "Meta catalog" : "Active TikTok Shop listings";
+  return (
+    <section aria-label={name}>
+      <h3>{name}</h3>
+      <p>
+        {provider === "meta"
+          ? "Reads the shared Meta catalog. It cannot confirm publication on Facebook or Instagram."
+          : "Reads active products and their seller SKUs."}{" "}
+        Compare identifiers and titles with your store. Price and stock checks
+        require a file.
+      </p>
+      <div className={s.tools}>
+        <button disabled={busy} onClick={scan}>
+          {busy
+            ? "Reading…"
+            : provider === "meta"
+              ? "Read Meta catalog"
+              : "Read TikTok Shop listings"}
+        </button>
+        {items && <button onClick={() => show(null)}>Clear live data</button>}
+      </div>
+      {error && <p role="alert">{error}</p>}
+      {items && (
+        <p role="status">
+          {items.length} channel IDs returned.{" "}
+          {items.length === 0
+            ? "No comparison performed."
+            : store
+              ? results.filter((r) => r.check !== "Matched").length +
+                " differences across both sources. Check coverage before changing listings."
+              : "Load store data above to compare."}
+        </p>
+      )}
+      {!!results.length && (
+        <>
+          <label>
+            <span>
+              <input
+                type="checkbox"
+                checked={issues}
+                onChange={(e) => only(e.target.checked)}
+              />{" "}
+              Show differences only
+            </span>
+          </label>
+          <Grid
+            key={String(issues) + store?.file}
+            columns={["SKU or ID", "Store title", name, "Check"]}
+            rows={results
+              .filter((r) => !issues || r.check !== "Matched")
+              .map((r) => () => [
+                r.sku,
+                r.store || "—",
+                r.listed || "—",
+                r.check,
+              ])}
+          />
+        </>
+      )}
+      {!!items?.length && !store && (
+        <Grid
+          columns={["SKU or ID", name]}
+          rows={items.map((r) => () => [r.sku, r.title || "Untitled"])}
+        />
+      )}
+    </section>
+  );
+}
+
 export function ChannelReport() {
   const [auditOnly, setAuditOnly] = useState(true);
   const [live, toggle] = useState(false);
@@ -902,9 +1035,8 @@ export function ChannelReport() {
     <section className={s.panel}>
       <h2>Check a sales channel or compare it with your store</h2>
       <p>
-        Upload just a channel export to check titles, prices and stock.
-        Facebook, Instagram and TikTok checks use your file and do not connect
-        to your account.
+        Upload just a channel export to check titles, prices and stock. Live
+        catalog checks appear separately for configured merchant accounts.
       </p>
       <p>
         Compare a store with a channel export by shared SKU or ID. CSV, TSV,
@@ -947,6 +1079,15 @@ export function ChannelReport() {
           ))}
         </select>
       </label>
+      {["Facebook Shops", "Instagram Shopping", "TikTok Shop"].includes(
+        channel,
+      ) && (
+        <ListingCheck
+          key={"live-" + channel}
+          provider={channel === "TikTok Shop" ? "tiktok" : "meta"}
+          store={a}
+        />
+      )}
       <FeedInput key={channel} label={channel} update={second} />
       <p>
         {a?.file || "Waiting for store"} · {b?.file || "Waiting for channel"}
