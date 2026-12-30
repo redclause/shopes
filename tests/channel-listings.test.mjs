@@ -63,7 +63,7 @@ test("Meta never follows arbitrary next URLs or passes through fields", async (t
     assert.equal(url.origin, "https://graph.facebook.com");
     assert.equal(url.pathname, "/v25.0/123/products");
     assert.equal(init.headers.Authorization, "Bearer meta-secret");
-    assert.equal(init.redirect, "error");
+    assert.equal(init.redirect, "manual");
     if (!url.searchParams.has("after"))
       return Response.json({
         data: [{ retailer_id: "a", name: "A", extra: "secret" }],
@@ -151,4 +151,29 @@ test("listing coverage is independent of price and quantity", () => {
       "Only in channel response",
     ],
   );
+});
+
+test("seller requests reject redirects before reading any product data", async (t) => {
+  const mock = t.mock.method(globalThis, "fetch", async (url, init) => {
+    assert.equal(init.redirect, "manual");
+    assert.equal(init.credentials, "omit");
+    return Response.redirect("https://elsewhere.example/", 307);
+  });
+  for (const provider of ["meta", "tiktok"]) {
+    const result = await request(provider);
+    assert.equal(result.status, 502);
+    assert.doesNotMatch(await result.text(), /secret|elsewhere/);
+  }
+  assert.equal(mock.mock.callCount(), 2);
+});
+
+test("an authorized empty Meta catalog is a successful read", async (t) => {
+  const mock = t.mock.method(globalThis, "fetch", async (url, init) => {
+    assert.equal(init.headers.Authorization, "Bearer meta-secret");
+    return Response.json({ data: [] });
+  });
+  const result = await request("meta", { ...env, META_CATALOG_TOKEN: " meta-secret " });
+  assert.equal(result.status, 200);
+  assert.deepEqual(await result.json(), { rows: [] });
+  assert.equal(mock.mock.callCount(), 1);
 });

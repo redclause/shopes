@@ -35,7 +35,8 @@ async function read(url: URL, options: RequestInit, signal: AbortSignal) {
     signal,
     credentials: "omit",
     cache: "no-store",
-    redirect: "error",
+    // Workers must never forward seller credentials to a redirect destination.
+    redirect: "manual",
   });
   if (!response.ok || !response.body) throw Error();
   const reader = response.body.getReader();
@@ -68,7 +69,7 @@ async function meta(
   if (cursor) url.searchParams.set("after", cursor);
   const result = await read(
     url,
-    { headers: { Authorization: "Bearer " + env.META_CATALOG_TOKEN } },
+    { headers: { Authorization: "Bearer " + env.META_CATALOG_TOKEN!.trim() } },
     signal,
   );
   if (result.error || !Array.isArray(result.data)) throw Error();
