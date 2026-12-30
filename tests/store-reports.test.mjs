@@ -160,3 +160,100 @@ test("Shopify checks domain and refuses truncated variants", async (t) => {
     /variants/,
   );
 });
+
+import { queryPages } from "../src/lib/search-console.ts";
+import {
+  auditCatalog,
+  queryTotals,
+  httpUrl,
+} from "../src/lib/store-reports.ts";
+
+test("filtered CTR uses total impressions, not an average of percentages", () => {
+  assert.deepEqual(queryTotals([]), { clicks: 0, impressions: 0, ctr: null });
+  assert.deepEqual(
+    queryTotals(queries(readRows("Query,Clicks,Impressions\na,3,10\nb,0,90"))),
+    { clicks: 3, impressions: 100, ctr: 0.03 },
+  );
+});
+test("page drilldown uses the exact query, property and loaded dates", async (t) => {
+  const dates = { startDate: "2026-11-02", endDate: "2026-11-08" };
+  const query = "წითელი ფეხსაცმელი + 42";
+  t.mock.method(globalThis, "fetch", async (url, init) => {
+    assert.ok(
+      url.endsWith("/https%3A%2F%2Fshop.example%2F/searchAnalytics/query"),
+    );
+    assert.equal(init.headers.Authorization, "Bearer test");
+    assert.equal(init.credentials, "omit");
+    assert.deepEqual(JSON.parse(init.body), {
+      ...dates,
+      type: "web",
+      dimensions: ["page"],
+      rowLimit: 25,
+      dimensionFilterGroups: [
+        {
+          filters: [
+            { dimension: "query", operator: "equals", expression: query },
+          ],
+        },
+      ],
+    });
+    return Response.json({
+      rows: [
+        {
+          keys: ["https://shop.example/red"],
+          clicks: 1,
+          impressions: 7,
+          position: 2.5,
+        },
+      ],
+    });
+  });
+  const pages = await queryPages("test", "https://shop.example/", dates, query);
+  assert.deepEqual(pages, [
+    {
+      page: "https://shop.example/red",
+      clicks: 1,
+      impressions: 7,
+      position: 2.5,
+      ctr: 1 / 7,
+    },
+  ]);
+});
+test("empty and rate limited page responses are distinct", async (t) => {
+  const args = [
+    "test",
+    "sc-domain:shop.example",
+    { startDate: "2026-10-01", endDate: "2026-10-07" },
+    "bag",
+  ];
+  const mock = t.mock.method(globalThis, "fetch", async () =>
+    Response.json({}),
+  );
+  assert.deepEqual(await queryPages(...args), []);
+  mock.mock.mockImplementation(async () => new Response(null, { status: 429 }));
+  await assert.rejects(queryPages(...args), /quota/);
+});
+test("standalone channel audit handles spreadsheet aliases and unknowns", () => {
+  const items = catalog(
+    readRows(
+      "SKU ID,Product Title,Selling Price,Available Quantity\n001,Bag,14 USD,0\n002,,,\n003,Scarf,0 EUR,2",
+    ),
+  );
+  const result = auditCatalog(items);
+  assert.equal(result[0].product.stock, false);
+  assert.deepEqual(
+    result.map((r) => r.issues),
+    [
+      [],
+      ["Missing title", "Check price and currency", "Unknown availability"],
+      ["Review zero price"],
+    ],
+  );
+});
+test("manual link inputs reject credentials and strip fragments", () => {
+  assert.equal(httpUrl("https://user:pass@example.org"), "");
+  assert.equal(
+    httpUrl("https://shop.example/product?sku=2#size"),
+    "https://shop.example/product?sku=2",
+  );
+});

@@ -153,6 +153,8 @@ export function catalog(rows: Row[], currency = "") {
       r.sellersku ||
       r.sku ||
       r.retailerid ||
+      r.skuid ||
+      r.itemid ||
       r.offerid ||
       r.id ||
       r.gtin ||
@@ -162,18 +164,26 @@ export function catalog(rows: Row[], currency = "") {
       throw Error(
         "Each row needs a unique shared SKU or product ID. Check duplicates and blank IDs.",
       );
-    const stock = key(r.availability || r.instock || r.stockstatus || "");
+    const stock = key(
+      r.availability || r.instock || r.stockstatus || r.inventorystatus || "",
+    );
     const count = metric(
       r.variantinventoryqty ||
         r.inventoryquantity ||
+        r.availablequantity ||
+        r.stockquantity ||
         r.quantity ||
         r.stock ||
         r.inventory,
     );
     products.set(id, {
-      title: r.title || r.name || r.productname || "",
+      title: r.title || r.name || r.productname || r.producttitle || "",
       price: money(
-        r.variantprice || r.price || r.regularprice || r.retailprice,
+        r.variantprice ||
+          r.price ||
+          r.regularprice ||
+          r.retailprice ||
+          r.sellingprice,
         r.currency || r.currencycode || currency,
       ),
       stock: ["instock", "available", "true", "1", "yes"].includes(stock)
@@ -211,5 +221,30 @@ export function compare(
       else if (left.title !== right.title) notes.push("Title differs");
     }
     return { id, left, right, notes };
+  });
+}
+
+export function queryTotals(rows: ReturnType<typeof queries>) {
+  let clicks = 0,
+    impressions = 0;
+  for (const row of rows) {
+    clicks += row.clicks;
+    impressions += row.impressions;
+  }
+  return {
+    clicks,
+    impressions,
+    ctr: impressions ? clicks / impressions : null,
+  };
+}
+
+export function auditCatalog(products: ReturnType<typeof catalog>) {
+  return Array.from(products, ([id, product]) => {
+    const issues: string[] = [];
+    if (!product.title.trim()) issues.push("Missing title");
+    if (!product.price) issues.push("Check price and currency");
+    else if (product.price.amount === 0) issues.push("Review zero price");
+    if (product.stock === null) issues.push("Unknown availability");
+    return { id, product, issues };
   });
 }

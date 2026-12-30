@@ -94,3 +94,17 @@
   color: #4338ca;
   text-decoration: underline;
 }
+.panel button.query {
+  background: transparent;
+  color: #4338ca;
+  padding: 4px 0;
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  overflow-wrap: anywhere;
+}
+.panel summary {
+  cursor: pointer;
+  font-weight: 600;
+  padding: 12px 0;
+}

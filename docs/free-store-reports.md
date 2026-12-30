@@ -27,3 +27,11 @@ Before activation, verify the Google web client returned by /api/google-client-c
 With a consenting advertiser, connect Google Ads, enter the ten-digit advertiser ID and any required manager ID, select country and language and enter a product phrase or public HTTPS landing page. No Search Console property is required. Compare with Keyword Planner using the same targeting. Each search requests account currency and manager status, then at most 100 ideas from the first page of Google Ads API v26. The two calls count against API quotas. Google may withhold metrics or group close variants. Monthly estimates are not site traffic. Missing values show N/A. Clear the session and check that reconnecting is required. Never put OAuth tokens in logs, screenshots, issues or configuration files.
 
 Offline tests use mocked responses. Run node --test tests/ads-plan.test.mjs. No Google credentials are needed for these tests.
+
+## Inspecting reports
+
+Dashboard and Keyword Research summarize only the loaded rows after filtering. The zero-click view requires positive impressions. The position view covers 4 through 20 inclusive. Select a live query to request up to 25 landing pages using its exact text, property and the loaded dates. Page data may be incomplete. CSV imports have no Google session and cannot request pages.
+
+Backlink checker also accepts one public source URL and destination without a file. It uses the same signed-in HTML verification endpoint. Avoid private URL parameters.
+
+Upload a channel catalog alone to review missing titles, unrecognized prices or currencies, zero prices and unknown stock. The parser also accepts SKU ID, Item ID, Product Title, Selling Price, Inventory Status, Available Quantity and Stock Quantity. These are export checks, not marketplace approval or direct account access.

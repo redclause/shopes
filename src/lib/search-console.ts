@@ -98,3 +98,44 @@ export async function performanceReport(
     ),
   };
 }
+
+// Reuse the loaded report dates, even if the user opens a query after midnight.
+export async function queryPages(
+  token: string,
+  site: string,
+  dates: { startDate: string; endDate: string },
+  query: string,
+) {
+  const data = await request(
+    token,
+    "/" + encodeURIComponent(site) + "/searchAnalytics/query",
+    {
+      startDate: dates.startDate,
+      endDate: dates.endDate,
+      dimensions: ["page"],
+      type: "web",
+      rowLimit: 25,
+      dimensionFilterGroups: [
+        {
+          filters: [
+            { dimension: "query", operator: "equals", expression: query },
+          ],
+        },
+      ],
+    },
+  );
+  const rows: {
+    keys: string[];
+    clicks: number;
+    impressions: number;
+    position: number;
+  }[] = data.rows ?? [];
+  return queries(
+    rows.map((r) => ({
+      query: r.keys[0],
+      clicks: String(r.clicks),
+      impressions: String(r.impressions),
+      position: String(r.position),
+    })),
+  ).map(({ query: page, ...metrics }) => ({ page, ...metrics }));
+}
