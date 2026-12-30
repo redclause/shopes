@@ -1,0 +1,96 @@
+.panel {
+  background: #fff;
+  color: #202338;
+  border: 1px solid #dfe4ee;
+  border-radius: 20px;
+  padding: clamp(16px, 3vw, 30px);
+  margin: 24px auto;
+  max-width: 1120px;
+  width: 100%;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  box-sizing: border-box;
+}
+.panel h2 {
+  font-size: 23px;
+  letter-spacing: -0.6px;
+  margin: 0 0 10px;
+}
+.panel p,
+.panel small {
+  color: #566277;
+  line-height: 1.6;
+  font-size: 14px;
+  margin: 10px 0;
+}
+.tools {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 16px 0;
+}
+.panel label {
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  max-width: 100%;
+}
+.panel input,
+.panel select,
+.panel button {
+  box-sizing: border-box;
+  border: 1px solid #d6dcea;
+  border-radius: 10px;
+  background: white;
+  color: #223;
+  max-width: 100%;
+  min-width: 0;
+  padding: 10px;
+  font: inherit;
+  font-size: 14px;
+}
+.panel button {
+  cursor: pointer;
+  background: #4338ca;
+  color: white;
+  border-color: transparent;
+  font-weight: 600;
+}
+.panel button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.scroll {
+  overflow: auto;
+  max-height: 520px;
+}
+.scroll table {
+  width: 100%;
+  text-align: left;
+  border-collapse: collapse;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.scroll td,
+.scroll th {
+  padding: 12px 9px;
+  border-bottom: 1px solid #eee;
+  min-width: 75px;
+}
+.scroll td:first-child {
+  min-width: 160px;
+}
+.scroll th {
+  background: #f5f7fc;
+  position: sticky;
+  top: 0;
+}
+.panel [role="alert"] {
+  color: #a42323;
+}
+.panel a {
+  color: #4338ca;
+  text-decoration: underline;
+}

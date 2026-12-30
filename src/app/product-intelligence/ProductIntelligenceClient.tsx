@@ -1,5 +1,7 @@
 "use client";
 
+import { ChannelReport } from "../../components/Reports";
+
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import {
@@ -217,6 +219,7 @@ export default function ProductIntelligenceClient({ userName, userEmail, userIma
           <div className={styles.headingIcon}><PackageSearch size={27} /></div>
         </div>
 
+        <ChannelReport />
         <div className={styles.ingestGrid}>
           <form className={styles.sourceCard} onSubmit={runAnalysis}>
             <div className={styles.cardTop}><span className={styles.cardIcon}><Globe2 size={18} /></span><span className={styles.stepTag}>SOURCE 01</span></div>

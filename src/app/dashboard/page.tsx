@@ -23,6 +23,7 @@ import {
   Target,
 } from "lucide-react";
 import styles from "./page.module.css";
+import { QueryReport } from "../../components/Reports";
 import WorkspaceProjects from "./WorkspaceProjects";
 import UserMenu from "../../components/UserMenu";
 export const metadata: Metadata = {
@@ -124,9 +125,11 @@ export default async function DashboardPage() {
 
           <div className={styles.notice} role="note">
             <span className={styles.noticeIcon}><ShieldCheck size={18} /></span>
-            <div><strong>Your workspace is ready</strong><p>Google sign-in is connected. Website projects and live SEO data are not available yet, so this dashboard shows no fabricated metrics.</p></div>
+            <div><strong>Your workspace is ready</strong><p>Connect Search Console separately to see the Google queries for your store.</p></div>
             <span className={styles.noticeStatus}><CheckCircle2 size={14} /> Account connected</span>
           </div>
+
+          <QueryReport dashboard />
 
           <section className={styles.section} id="projects" aria-labelledby="projects-title">
             <div className={styles.sectionHeading}>
