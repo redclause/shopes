@@ -4,14 +4,19 @@ const valid = (id: string) => /^\d{1,32}$/.test(id);
 export type Choice = { id: string; name: string };
 export async function listAssets(token: string, business?: string) {
   if (!token || (business !== undefined && !valid(business))) throw Error();
+  return readChoices(
+    token,
+    business
+      ? [
+          business + "/owned_product_catalogs",
+          business + "/client_product_catalogs",
+        ]
+      : ["me/businesses"],
+  );
+}
+async function readChoices(token: string, edges: string[]) {
   const signal = AbortSignal.timeout(15000);
   const found = new Map<string, Choice>();
-  const edges = business
-    ? [
-        business + "/owned_product_catalogs",
-        business + "/client_product_catalogs",
-      ]
-    : ["me/businesses"];
   const results = await Promise.allSettled(
     edges.map(async (edge) => {
       const url = new URL(graph + edge);
@@ -52,6 +57,67 @@ export async function listAssets(token: string, business?: string) {
   if (partial && !found.size) throw Error();
   return { choices: Array.from(found.values()), partial };
 }
+// Catalog-only consent may not allow enumerating business portfolios.
+export async function findCatalogs(token: string) {
+  if (!token) throw Error();
+  const permissions = await read(
+    new URL(graph + "me/permissions"),
+    { headers: { Authorization: "Bearer " + token } },
+    AbortSignal.timeout(10000),
+  );
+  if (permissions.error || !Array.isArray(permissions.data)) throw Error();
+  const granted = new Set(
+    permissions.data
+      .filter((p: { status: string }) => p.status === "granted")
+      .map((p: { permission: string }) => p.permission),
+  );
+  if (!granted.has("catalog_management")) return { denied: true, choices: [] };
+  if (granted.has("business_management")) {
+    try {
+      const result = await discover(token);
+      if (result.match) return result;
+      const assigned = await assignedCatalogs(token).catch(() => null);
+      if (!assigned) return { ...result, partial: true };
+      return {
+        ...result,
+        match: assigned.match,
+        partial: result.partial || assigned.partial,
+      };
+    } catch {
+      /* An assigned catalog may still be readable. */
+    }
+  }
+  return assignedCatalogs(token);
+}
+async function assignedCatalogs(token: string) {
+  const { choices, partial } = await readChoices(token, [
+    "me/assigned_product_catalogs",
+  ]);
+  return {
+    choices: [],
+    match: choices.length ? { id: "", catalogs: choices } : undefined,
+    partial,
+  };
+}
+export async function checkCatalog(token: string, id: string): Promise<Choice> {
+  if (!token || !valid(id)) throw Error();
+  const url = new URL(graph + id);
+  url.searchParams.set("fields", "id,name,product_count");
+  const info = await read(
+    url,
+    { headers: { Authorization: "Bearer " + token } },
+    AbortSignal.timeout(10000),
+  );
+  if (
+    info.error ||
+    info.id !== id ||
+    typeof info.name !== "string" ||
+    !Number.isSafeInteger(info.product_count) ||
+    info.product_count < 0
+  )
+    throw Error();
+  return { id, name: info.name.slice(0, 200) };
+}
 // Bound automatic discovery. Other portfolios remain available in the picker.
 export async function discover(token: string) {
   const { choices, partial } = await listAssets(token);
@@ -76,9 +142,14 @@ export async function discover(token: string) {
   };
 }
 export async function scanMeta(token: string, business: string, id: string) {
-  if (!valid(id) || !valid(business)) throw Error();
-  const { choices } = await listAssets(token, business);
-  if (!choices.some((x) => x.id === id)) throw Error();
+  if (!valid(id) || !token) throw Error();
+  if (!business) {
+    await checkCatalog(token, id);
+  } else {
+    if (!valid(business)) throw Error();
+    const { choices } = await listAssets(token, business);
+    if (!choices.some((x) => x.id === id)) throw Error();
+  }
   return scanListings(meta, { META_CATALOG_ID: id, META_CATALOG_TOKEN: token });
 }
 export async function exchangeCode(

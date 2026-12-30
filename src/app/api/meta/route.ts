@@ -10,7 +10,8 @@ import {
   seal,
 } from "../../../lib/meta-session";
 import {
-  discover,
+  findCatalogs,
+  checkCatalog,
   exchangeCode,
   listAssets,
   scanMeta,
@@ -23,9 +24,15 @@ const headers = {
 };
 const json = (data: unknown, status = 200) =>
   NextResponse.json(data, { status, headers });
-const callback = (req: NextRequest) => new URL("/api/meta", req.url).href;
+const callback = (origin: string) => new URL("/api/meta", origin).href;
+function onSite(req: NextRequest, origin: string) {
+  return req.headers.get("host")?.toLowerCase() === new URL(origin).host;
+}
 export async function GET(req: NextRequest) {
   const config = metaConfig();
+  if (!config || !onSite(req, config.origin))
+    return json({ message: "Unavailable." }, 403);
+  const origin = config.origin;
   const key = sessionKey(await auth());
   const query = req.nextUrl.searchParams;
   if (!query.size) {
@@ -37,7 +44,7 @@ export async function GET(req: NextRequest) {
   }
   function finish(status: string) {
     const res = NextResponse.redirect(
-      new URL("/dashboard?meta=" + status + "#meta", req.url),
+      new URL("/dashboard?meta=" + status + "#meta", origin),
       { status: 303, headers },
     );
     res.cookies.set(flowCookie, "", { ...cookieOptions, maxAge: 0 });
@@ -56,7 +63,7 @@ export async function GET(req: NextRequest) {
   try {
     const { token, ttl } = await exchangeCode(
       code,
-      callback(req),
+      callback(config.origin),
       config.id,
       config.appSecret,
     );
@@ -71,8 +78,8 @@ export async function POST(req: NextRequest) {
   const config = metaConfig();
   if (
     !config ||
-    req.headers.get("origin") !== req.nextUrl.origin ||
-    req.nextUrl.protocol !== "https:"
+    !onSite(req, config.origin) ||
+    req.headers.get("origin") !== config.origin
   )
     return json({ message: "Unavailable." }, 403);
   const key = sessionKey(await auth());
@@ -83,7 +90,7 @@ export async function POST(req: NextRequest) {
     const url = new URL("https://www.facebook.com/v25.0/dialog/oauth");
     url.search = new URLSearchParams({
       client_id: config.id,
-      redirect_uri: callback(req),
+      redirect_uri: callback(config.origin),
       response_type: "code",
       ...config.params,
       state,
@@ -102,7 +109,11 @@ export async function POST(req: NextRequest) {
   if (!token) return json({ message: "Connect Facebook again." }, 401);
   const business = req.headers.get("x-shopes-business") || "";
   try {
-    if (action === "discover") return json(await discover(token));
+    if (action === "discover") return json(await findCatalogs(token));
+    if (action === "lookup")
+      return json(
+        await checkCatalog(token, req.headers.get("x-shopes-catalog") || ""),
+      );
     if (action === "catalogs") return json(await listAssets(token, business));
     if (action === "scan")
       return await scanMeta(

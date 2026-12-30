@@ -1,7 +1,8 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useMemo } from "react";
 import type { Choice } from "../lib/meta-catalog";
 import type { Listing } from "../lib/channel-listings";
+import { reportCsv, reportRows } from "../lib/meta-report";
 import s from "./Reports.module.css";
 
 async function call(
@@ -38,6 +39,10 @@ export default function MetaCatalog() {
     [catalog, setCatalog] = useState("");
   const [items, setItems] = useState<Listing[] | null>(null),
     [offset, page] = useState(0);
+  const [manual, setManual] = useState("");
+  const [denied, setDenied] = useState(false);
+  const [query, search] = useState("");
+  const [filter, show] = useState("all");
   useEffect(() => {
     const controller = new AbortController();
     const signal = controller.signal;
@@ -53,24 +58,27 @@ export default function MetaCatalog() {
         const data = await call("discover", "", "", signal);
         if (signal.aborted) return;
         setBusinesses(data.choices);
-        if (!data.choices.length)
+        if (data.denied) {
+          setDenied(true);
           setNote(
-            "No businesses found. Check your Meta business access and reconnect.",
+            "Facebook is signed in, but catalog access was not granted. Reconnect to authorize catalog access.",
           );
-        else {
-          if (data.match) {
-            setBusiness(data.match.id);
-            setCatalogs(data.match.catalogs);
-            if (data.match.catalogs.length === 1)
-              setCatalog(data.match.catalogs[0].id);
-          }
-          if (data.partial)
-            setNote(
-              "Some results may be missing. Choose a business to check it directly.",
-            );
-          else if (!data.match)
-            setNote("No accessible catalogs found for these businesses.");
+          return;
         }
+        if (data.match) {
+          setBusiness(data.match.id);
+          setCatalogs(data.match.catalogs);
+          if (data.match.catalogs.length === 1)
+            setCatalog(data.match.catalogs[0].id);
+        }
+        if (data.partial)
+          setNote(
+            "Some results may be missing. Choose a business or check a catalog ID.",
+          );
+        else if (!data.match)
+          setNote(
+            "No catalogs were listed. You can check a catalog ID from Commerce Manager.",
+          );
       }
     }
     load()
@@ -88,13 +96,26 @@ export default function MetaCatalog() {
     setItems(null);
     page(0);
     try {
-      const data = await call(action, id, catalog);
+      const data = await call(
+        action,
+        id,
+        action === "lookup" ? manual.trim() : catalog,
+      );
+      if (action === "lookup") {
+        setCatalogs([data]);
+        setBusiness("");
+        setCatalog(data.id);
+        setNote("Catalog found. Check the name before scanning.");
+        return;
+      }
       if (action === "connect") {
         window.location.assign(data.url);
         return;
       }
       if (action === "disconnect") {
         setConnected(false);
+        setDenied(false);
+        setManual("");
         setBusinesses([]);
         setBusiness("");
         setCatalogs([]);
@@ -111,17 +132,31 @@ export default function MetaCatalog() {
           setNote("No accessible catalogs for this business.");
         else if (data.partial)
           setNote("Some catalogs could not be loaded. Check permissions.");
-      } else setItems(data.rows);
+      } else {
+        search("");
+        show("all");
+        setItems(data.rows);
+      }
     } catch (e) {
       setNote(message(e));
     } finally {
       setBusy(false);
     }
   }
-  const stock = (r: Listing) =>
-    r.availability?.toLowerCase().replace(/_/g, " ");
-  const available = items?.filter((r) => stock(r) === "in stock").length || 0;
-  const sold = items?.filter((r) => stock(r) === "out of stock").length || 0;
+  const { visible, available, sold, flagged } = useMemo(
+    () => reportRows(items || [], query, filter),
+    [items, query, filter],
+  );
+  function download() {
+    const href = URL.createObjectURL(
+      new Blob([reportCsv(visible)], { type: "text/csv;charset=utf-8" }),
+    );
+    const link = document.createElement("a");
+    link.href = href;
+    link.download = "shopes-meta-" + catalog + ".csv";
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(href), 1000);
+  }
   return (
     <section className={s.panel} id="meta" aria-busy={busy}>
       <h2>Facebook &amp; Instagram</h2>
@@ -151,34 +186,35 @@ export default function MetaCatalog() {
               </button>
             )}
           </div>
-          {connected && businesses.length > 0 && (
+          {connected && !denied && (
             <div className={s.tools}>
-              <label>
-                Business
-                <select
-                  disabled={busy}
-                  value={business}
-                  onChange={(e) => {
-                    const id = e.target.value;
-                    setBusiness(id);
-                    setCatalog("");
-                    setCatalogs([]);
-                    setItems(null);
-                    setNote("");
-                    if (id) void run("catalogs", id);
-                  }}
-                >
-                  <option value="">Choose a business</option>
-                  {businesses.map((b) => (
-                    <option key={b.id} value={b.id}>
-                      {b.name} · {b.id}
-                    </option>
-                  ))}
-                </select>
-              </label>
+              {businesses.length > 0 && (
+                <label>
+                  Business
+                  <select
+                    disabled={busy}
+                    value={business}
+                    onChange={(e) => {
+                      const id = e.target.value;
+                      setBusiness(id);
+                      setCatalog("");
+                      setCatalogs([]);
+                      setItems(null);
+                      setNote("");
+                      if (id) void run("catalogs", id);
+                    }}
+                  >
+                    <option value="">Choose a business</option>
+                    {businesses.map((b) => (
+                      <option key={b.id} value={b.id}>
+                        {b.name} · {b.id}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
               {catalogs.length > 0 && (
                 <>
-                  {" "}
                   <label>
                     Catalog
                     <select
@@ -209,15 +245,85 @@ export default function MetaCatalog() {
           )}
         </>
       )}
+      {connected && !denied && (
+        <details>
+          <summary>Find a catalog by ID</summary>
+          <p>
+            In Commerce Manager, open your catalog and copy its numeric ID. Only
+            catalogs this Facebook account can read are available.
+          </p>
+          <form
+            className={s.tools}
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!busy && /^\d{1,32}$/.test(manual.trim()))
+                void run("lookup", "");
+            }}
+          >
+            <label>
+              Catalog ID
+              <input
+                disabled={busy}
+                inputMode="numeric"
+                maxLength={32}
+                value={manual}
+                onChange={(e) => setManual(e.target.value)}
+              />
+            </label>
+            <button disabled={busy || !/^\d{1,32}$/.test(manual.trim())}>
+              Check access
+            </button>
+          </form>
+        </details>
+      )}
       <p role="status">{busy ? "Loading…" : note}</p>
       {items && (
         <>
           <p>
             <strong>{items.length} products</strong> · {available} in stock ·{" "}
             {sold} out of stock · {items.length - available - sold} other or
-            unknown
+            unknown · {flagged} with issues
           </p>
           {items.length > 0 && (
+            <div className={s.tools}>
+              <label>
+                Search products
+                <input
+                  type="search"
+                  placeholder="SKU or title"
+                  value={query}
+                  onChange={(e) => {
+                    search(e.target.value);
+                    page(0);
+                  }}
+                />
+              </label>
+              <label>
+                Show
+                <select
+                  value={filter}
+                  onChange={(e) => {
+                    show(e.target.value);
+                    page(0);
+                  }}
+                >
+                  <option value="all">All products</option>
+                  <option value="issues">Needs review</option>
+                  <option value="in stock">In stock</option>
+                  <option value="out of stock">Out of stock</option>
+                </select>
+              </label>
+              <button onClick={download} disabled={!visible.length}>
+                Export CSV ({visible.length})
+              </button>
+            </div>
+          )}
+          {!items.length ? (
+            <p>This catalog is empty.</p>
+          ) : !visible.length ? (
+            <p>No matching products.</p>
+          ) : null}
+          {visible.length > 0 && (
             <div className={s.scroll}>
               <table>
                 <thead>
@@ -234,37 +340,31 @@ export default function MetaCatalog() {
                   </tr>
                 </thead>
                 <tbody>
-                  {items.slice(offset, offset + 50).map((r) => (
-                    <tr key={r.sku}>
-                      <td>{r.sku}</td>
-                      <td>{r.title || "—"}</td>
-                      <td>{r.price || "—"}</td>
-                      <td>{r.availability || "—"}</td>
-                      <td>
-                        {[
-                          !r.title && "Missing title",
-                          !r.price && "Missing price",
-                          !r.availability && "Missing availability",
-                        ]
-                          .filter(Boolean)
-                          .join(", ") || "Complete"}
-                      </td>
-                    </tr>
-                  ))}
+                  {visible
+                    .slice(offset, offset + 50)
+                    .map(({ row: r, warnings }) => (
+                      <tr key={r.sku}>
+                        <td>{r.sku}</td>
+                        <td>{r.title || "—"}</td>
+                        <td>{r.price || "—"}</td>
+                        <td>{r.availability || "—"}</td>
+                        <td>{warnings.join(", ") || "Complete"}</td>
+                      </tr>
+                    ))}
                 </tbody>
               </table>
             </div>
           )}
-          {items.length > 50 && (
+          {visible.length > 50 && (
             <div className={s.tools}>
               <button disabled={!offset} onClick={() => page(offset - 50)}>
                 Previous
               </button>
               <span>
-                {offset + 1}–{Math.min(offset + 50, items.length)}
+                {offset + 1}–{Math.min(offset + 50, visible.length)}
               </span>
               <button
-                disabled={offset + 50 >= items.length}
+                disabled={offset + 50 >= visible.length}
                 onClick={() => page(offset + 50)}
               >
                 Next

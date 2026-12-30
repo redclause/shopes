@@ -15,6 +15,7 @@ import {
 } from "../src/lib/meta-session.ts";
 const env = {
   SHOPES_META_ENABLED: "true",
+  AUTH_URL: "https://shopes.example",
   META_APP_ID: "123",
   META_APP_SECRET: "test-only",
   AUTH_SECRET: "test-only-secret-12345678900000555",
@@ -27,7 +28,7 @@ test("disabled by default and rejects invalid configuration", () => {
   Object.assign(process.env, env);
   assert.equal(
     metaConfig().params.scope,
-    "public_profile,business_management,catalog_management",
+    "public_profile,catalog_management",
   );
 });
 test("encrypted connection is bound to one sign-in and purpose", async (t) => {
