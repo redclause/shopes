@@ -53,7 +53,8 @@ export async function handlePlan(
     const result = await fetch(endpoint + operation, {
       method: "POST",
       signal,
-      redirect: "error",
+      // Older Workers reject redirect: "error" before sending the request.
+      redirect: "manual",
       credentials: "omit",
       cache: "no-store",
       headers: {
@@ -63,6 +64,9 @@ export async function handlePlan(
       },
       body: JSON.stringify(data),
     });
+    if (result.status >= 300 && result.status < 400) {
+      throw failure(502, "Google Ads redirect blocked.");
+    }
     if (!result.ok) {
       const errors: Record<number, string> = {
         400: "Google rejected the input. Check account IDs, phrases and targeting.",

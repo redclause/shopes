@@ -131,7 +131,7 @@ test("only reads customer metadata and keyword ideas, strips extra data", async 
   for (const [, init] of calls) {
     assert.equal(init.headers.Authorization, "Bearer ephemeral");
     assert.equal(init.headers["login-customer-id"], "1112223333");
-    assert.equal(init.redirect, "error");
+    assert.equal(init.redirect, "manual");
     assert.doesNotMatch(init.body, /mutate|malicious/);
   }
   assert.deepEqual(JSON.parse(calls[1][1].body).geoTargetConstants, [
@@ -164,4 +164,21 @@ test("quota and OAuth errors are sanitized and not retried", async (t) => {
     assert.doesNotMatch(await r.text(), /sensitive/);
   }
   assert.equal(f.mock.callCount(), 4);
+});
+test("blocks redirects on both Google endpoints without exposing a destination or retrying", async (t) => {
+  for (const redirectAt of [1, 2]) {
+    let calls = 0;
+    const f = t.mock.method(globalThis, "fetch", async (_, init) => {
+      assert.equal(init.redirect, "manual");
+      if (++calls === redirectAt) {
+        return Response.redirect("https://other.example/private", 307);
+      }
+      return Response.json({ results: [{ customer: { currencyCode: "EUR" } }] });
+    });
+    const res = await handlePlan(req(), true, allow);
+    assert.equal(res.status, 502);
+    assert.deepEqual(await res.json(), { message: "Google Ads redirect blocked." });
+    assert.equal(calls, redirectAt);
+    f.mock.restore();
+  }
 });
