@@ -17,3 +17,13 @@ Use English headers, UTF-8, at most 5 MB and 25,000 rows per file. Extract CSVs 
 - Facebook Marketplace, Meta Shops, TikTok Shop and other channel names label user-provided feeds. Direct account integrations require separate approval and are not enabled.
 
 Run node --test tests/store-reports.test.mjs with Node 24. Before releasing, test consent and revocation with a real authorized property, compare the same dates with Search Console and verify public reads against the merchant's own store.
+
+## Optional Google Ads campaign planner
+
+Disabled by default. The dashboard and keyword workspace share the same opt-in planner. Search Console and sign-in scopes remain independent. Use only for planning the authorized advertiser's Google Search campaigns. Keep Ads estimates separate from organic performance. No scheduled requests, ad mutations, external SEO dataset or billing integration.
+
+Before activation, verify the Google web client returned by /api/google-client-config belongs to the approved Cloud project. Configure https://www.googleapis.com/auth/adwords under Google Auth Platform → Data Access. Complete any required scope verification and confirm the intended campaign use with Google. Brand verification alone does not establish permission for additional scopes. Review the privacy page, verify request logs exclude sensitive headers and bodies and set SHOPES_ADS_PLANNER=true only in an authorized test environment. Leave unset to disable both UI and API.
+
+With a consenting advertiser, connect Google Ads, enter the ten-digit advertiser ID and any required manager ID, select country and language and enter a product phrase or public HTTPS landing page. No Search Console property is required. Compare with Keyword Planner using the same targeting. Each search requests account currency and manager status, then at most 100 ideas from the first page of Google Ads API v26. The two calls count against API quotas. Google may withhold metrics or group close variants. Monthly estimates are not site traffic. Missing values show N/A. Clear the session and check that reconnecting is required. Never put OAuth tokens in logs, screenshots, issues or configuration files.
+
+Offline tests use mocked responses. Run node --test tests/ads-plan.test.mjs. No Google credentials are needed for these tests.

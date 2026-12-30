@@ -20,5 +20,5 @@ export async function GET() {
       { status: 503, headers },
     );
   }
-  return NextResponse.json({ clientId }, { headers });
+  return NextResponse.json({ clientId, adsPlanner: process.env.SHOPES_ADS_PLANNER === "true" }, { headers });
 }

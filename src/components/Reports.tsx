@@ -11,6 +11,7 @@ import {
 } from "../lib/store-reports";
 import { properties, performanceReport, scope } from "../lib/search-console";
 import { storefront } from "../lib/storefront";
+import {AdsPlanner} from "./AdsPlanner"
 import s from "./Reports.module.css";
 
 function Grid({ columns, rows }: { columns: string[]; rows: ReactNode[][] }) {
@@ -143,6 +144,7 @@ function googleAuth(): GoogleOAuth | undefined {
   ).google?.accounts?.oauth2;
 }
 export function QueryReport({ dashboard = false }: { dashboard?: boolean }) {
+  const [ads,enableAds]=useState(false)
   const [id, setId] = useState(""),
     [sites, setSites] = useState<string[]>([]),
     [site, select] = useState("");
@@ -164,9 +166,10 @@ export function QueryReport({ dashboard = false }: { dashboard?: boolean }) {
     };
     fetch("/api/google-client-config", { cache: "no-store" })
       .then((r) => r.json())
-      .then(({ clientId }) => {
+      .then(({ clientId, adsPlanner }) => {
         if (!active) return;
         if (!clientId) return fail();
+        enableAds(adsPlanner===true);
         const ready = () => {
           if (active && googleAuth()) setId(clientId);
           else fail();
@@ -273,6 +276,14 @@ export function QueryReport({ dashboard = false }: { dashboard?: boolean }) {
     [rows, filter],
   );
   return (
+    <>
+    {ads && id && <AdsPlanner authorize={(requested,done)=>{
+      try{
+        const oauth=googleAuth()
+        if(!oauth)return done()
+        oauth.initTokenClient({client_id:id,scope:requested,include_granted_scopes:false,error_callback:()=>done(),callback:result=>done(result.access_token)}).requestAccessToken()
+      }catch{done()}
+    }}/>}
     <section className={s.panel}>
       <h2>Top keywords · Google Search Console</h2>
       <p>
@@ -392,6 +403,7 @@ export function QueryReport({ dashboard = false }: { dashboard?: boolean }) {
         </>
       )}
     </section>
+    </>
   );
 }
 export function LinkReport() {
