@@ -17,6 +17,7 @@ export type Page = {
   url: string;
   findings: Finding[];
   productPages?: string[];
+  catalog?: { platform: "Shopify" | "WooCommerce"; origin: string };
 };
 export type Report = {
   source: string;
@@ -97,6 +98,21 @@ export function storeUrl(input: string) {
   url.hash = "";
   return url;
 }
+export function channelUrl(input: string, mode: string) {
+  const url = storeUrl(input);
+  const host = url.hostname.toLowerCase();
+  if (
+    mode === "Amazon" &&
+    !/(^|\.)amazon\.(com|ca|co\.uk|de|fr|es|it|nl|se|pl|ie|com\.be|com\.mx|com\.br|com\.au|com\.tr|co\.jp|in|sg|ae|sa|eg|co\.za)$/.test(
+      host,
+    ) &&
+    !["a.co", "amzn.to", "amzn.eu", "amzn.asia"].includes(host)
+  )
+    throw Error("Enter a public Amazon product or storefront link.");
+  if (mode === "TikTok Shop" && !/(^|\.)(tiktok|tiktokshop)\.com$/.test(host))
+    throw Error("Enter a public TikTok Shop link.");
+  return url;
+}
 export async function scanPages(
   url: URL,
   follow: boolean,
@@ -148,6 +164,7 @@ export async function scanPages(
     }
   }
   return {
+    catalog: pages[0]?.catalog,
     tasks: pages.flatMap(pageTasks),
     pages: pages.length,
     errors,

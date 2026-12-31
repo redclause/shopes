@@ -77,7 +77,7 @@ export default async function DashboardPage() {
       projects={<WorkspaceProjects />}
       meta={metaConfig() ? <MetaCatalog /> : null}
     >
-      <StoreScan />
+      <StoreScan metaEnabled={Boolean(metaConfig())} />
       <div className={styles.toolsTitle}>
         <h2>Store tools</h2>
         <Link href="/blog">

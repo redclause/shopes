@@ -394,3 +394,16 @@
     line-height: 1.4;
   }
 }
+.social a {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 20px;
+  border-radius: 10px;
+  background: #dbff83;
+  color: #251b37;
+  font-weight: 700;
+}
+.social p {
+  margin-top: 12px;
+}

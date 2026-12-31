@@ -1,4 +1,4 @@
-import { productChecks, productLinks } from "../../../lib/store-page";
+import { productChecks, productLinks, publicCatalog } from "../../../lib/store-page";
 import { fetchPublicHtml } from "../../../lib/audit/cloudflare-transport";
 import { NextResponse } from "next/server";
 import { auth } from "../../../../auth";
@@ -127,6 +127,7 @@ export async function POST(request: Request) {
     return NextResponse.json({
       url: fetched.finalUrl,
       productPages,
+      catalog: body.store === true && fetched.status === 200 ? publicCatalog(fetched.html, fetched.finalUrl) : undefined,
       status: fetched.status,
       checkedAt: new Date().toISOString(),
       findings,

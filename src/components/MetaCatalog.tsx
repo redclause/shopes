@@ -42,6 +42,14 @@ export default function MetaCatalog() {
   const [manual, setManual] = useState("");
   const [denied, setDenied] = useState(false);
   const [expanded, setExpanded] = useState(false);
+  useEffect(() => {
+    function openCatalog() {
+      if (location.hash === "#meta") setExpanded(true);
+    }
+    openCatalog();
+    window.addEventListener("hashchange", openCatalog);
+    return () => window.removeEventListener("hashchange", openCatalog);
+  }, []);
   const [query, search] = useState("");
   const [filter, show] = useState("all");
   useEffect(() => {

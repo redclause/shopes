@@ -10,25 +10,33 @@ import {
 import {
   catalogTasks,
   scanPages,
-  storeUrl,
+  channelUrl,
   prioritize,
   exportTasks,
   type Report,
 } from "../lib/scan-report";
-import { readRows } from "../lib/store-reports";
+
 import { storefront } from "../lib/storefront";
 import ScanArt from "./ScanArt";
 import s from "./StoreScan.module.css";
 
-const modes = ["Website", "Shopify", "WooCommerce", "Catalog file"];
-type Source = { mode: string; address: string; follow: boolean; file?: File };
-type Result = Report & { input: Source; previous?: number; checked: string[] };
-export default function StoreScan() {
+const modes = ["Website", "Facebook", "Amazon", "TikTok Shop"];
+type Source = { mode: string; address: string; follow: boolean };
+type Result = Report & {
+  input: Source;
+  platform?: string;
+  previous?: number;
+  checked: string[];
+};
+export default function StoreScan({
+  metaEnabled = false,
+}: {
+  metaEnabled?: boolean;
+}) {
   const [mode, choose] = useState(modes[0]),
     [address, edit] = useState(""),
     [follow, check] = useState(true);
-  const [file, pick] = useState<File>(),
-    [report, show] = useState<Result>(),
+  const [report, show] = useState<Result>(),
     [status, progress] = useState(""),
     [error, warn] = useState("");
   const [history, remember] = useState<{ report: Result; done: Set<string> }[]>(
@@ -40,7 +48,7 @@ export default function StoreScan() {
   const [done, mark] = useState(new Set<string>());
   const active = useRef<AbortController | null>(null),
     field = useRef<HTMLInputElement>(null);
-  const upload = mode === "Catalog file";
+  const facebook = mode === "Facebook";
   useEffect(() => {
     function select(event: Event) {
       if (active.current) return;
@@ -89,44 +97,44 @@ export default function StoreScan() {
         pages = 0,
         products = 0,
         errors: string[] = [];
-      if (input.mode === "Catalog file") {
-        const f = input.file;
-        if (!f || f.size > 5000000)
-          throw Error("Choose a CSV, TSV or JSON file up to 5 MB.");
-        const rows = readRows(await f.text());
-        products = rows.length;
-        source = f.name;
-        tasks = catalogTasks(rows);
-      } else {
-        const url = storeUrl(input.address);
-        source = url.href;
-        if (input.mode === "Website") {
-          const result = await scanPages(
-            url,
-            input.follow,
-            controller.signal,
-            progress,
-          );
-          checked = result.checked;
-          tasks = result.tasks;
-          pages = result.pages;
-          errors = result.errors;
-        } else {
-          progress("Reading public catalog…");
+      const url = channelUrl(input.address, input.mode);
+      const website = input.mode === "Website";
+      source = url.href;
+      const result = await scanPages(
+        url,
+        website && input.follow,
+        controller.signal,
+        progress,
+      );
+      checked = result.checked;
+      tasks = result.tasks;
+      pages = result.pages;
+      errors = result.errors;
+      const catalog = website ? result.catalog : undefined;
+      if (catalog && input.follow) {
+        progress("Checking " + catalog.platform + " products…");
+        try {
           const rows = await storefront(
-            url.href,
-            input.mode,
+            catalog.origin,
+            catalog.platform,
             controller.signal,
           );
+          tasks.push(...catalogTasks(rows));
           products = rows.length;
-          tasks = catalogTasks(rows);
+        } catch {
+          controller.signal.throwIfAborted();
+          errors.push(
+            catalog.platform +
+              " catalog unavailable or incomplete. Only the public page results are shown.",
+          );
         }
       }
       controller.signal.throwIfAborted();
       archive();
       show({
         checked,
-        input: { ...input, file: undefined },
+        input,
+        platform: catalog?.platform,
         source,
         time: new Date().toLocaleString(),
         tasks: prioritize(tasks),
@@ -138,6 +146,7 @@ export default function StoreScan() {
           report &&
           !report.errors.length &&
           !errors.length &&
+          report.platform === catalog?.platform &&
           report.pages === pages &&
           checked.every((url) => report.checked.includes(url)) &&
           report.products === products
@@ -152,7 +161,7 @@ export default function StoreScan() {
       if (!controller.signal.aborted)
         warn(
           (e instanceof TypeError
-            ? "Unable to read the store. Check the address or try a catalog export."
+            ? "Unable to read this public page. Check the address and try again."
             : e instanceof Error
               ? e.message
               : "Scan failed.") +
@@ -205,7 +214,7 @@ export default function StoreScan() {
         <form
           onSubmit={(e) => {
             e.preventDefault();
-            void run({ mode, address, follow, file });
+            if (!facebook) void run({ mode, address, follow });
           }}
         >
           <div role="group" className={s.modes} aria-label="Scan source">
@@ -219,7 +228,7 @@ export default function StoreScan() {
                   if (mode !== m) {
                     choose(m);
                     warn("");
-                    pick(undefined);
+                    edit("");
                   }
                 }}
               >
@@ -227,72 +236,81 @@ export default function StoreScan() {
               </button>
             ))}
           </div>
-          <div className={s.entry}>
-            {upload ? (
-              <label className={s.grow}>
-                <span>Product export</span>
-                <input
-                  type="file"
-                  required
-                  accept=".csv,.tsv,.json"
-                  disabled={!!status}
-                  onChange={(e) => pick(e.target.files?.[0])}
-                />
-              </label>
-            ) : (
-              <label className={s.grow}>
-                <span>
-                  {mode === "Website"
-                    ? "Store or product URL"
-                    : "Store homepage"}
-                </span>
-                <input
-                  ref={field}
-                  required
-                  maxLength={2048}
-                  type="text"
-                  inputMode="url"
-                  placeholder={
-                    mode === "Shopify"
-                      ? "your-store.myshopify.com"
-                      : "Enter a public store or product URL"
-                  }
-                  disabled={!!status}
-                  value={address}
-                  onChange={(e) => edit(e.target.value)}
-                />
-              </label>
-            )}
-            {status ? (
-              <button
-                key="cancel"
-                type="button"
-                onClick={() => active.current?.abort()}
-              >
-                Cancel
-              </button>
-            ) : (
-              <button key="run" type="submit" className={s.primary}>
-                Scan {upload ? "file" : "store"} <ArrowRight size={16} />
-              </button>
-            )}
-          </div>
-          {mode === "Website" ? (
-            <label className={s.option}>
-              <input
-                type="checkbox"
-                checked={follow}
-                disabled={!!status}
-                onChange={(e) => check(e.target.checked)}
-              />{" "}
-              Include up to four linked product pages on this site
-            </label>
+          {facebook ? (
+            <div className={s.social}>
+              {metaEnabled ? (
+                <>
+                  <a href="#meta">
+                    Open Meta catalog <ArrowRight size={16} />
+                  </a>
+                  <p>
+                    Connect Facebook or choose a shared Facebook and Instagram
+                    catalog.
+                  </p>
+                </>
+              ) : (
+                <p>
+                  Facebook catalog connections are currently unavailable. You
+                  can still scan a public store website.
+                </p>
+              )}
+            </div>
           ) : (
-            <p>
-              {upload
-                ? "CSV, TSV or flat JSON · 5 MB, 25,000 rows. Include SKU or ID, title, price, currency and availability. Files stay in this tab."
-                : "Public HTTPS catalog · up to 10 pages. If browser access or product variants prevent a full read, use Catalog file."}
-            </p>
+            <>
+              <div className={s.entry}>
+                <label className={s.grow}>
+                  <span>{mode} URL</span>
+                  <input
+                    ref={field}
+                    required
+                    maxLength={2048}
+                    type="text"
+                    inputMode="url"
+                    placeholder={
+                      mode === "Website"
+                        ? "Enter a store or product URL"
+                        : mode === "Amazon"
+                          ? "Paste an Amazon product or store link"
+                          : "Paste a TikTok Shop product link"
+                    }
+                    disabled={!!status}
+                    value={address}
+                    onChange={(e) => edit(e.target.value)}
+                  />
+                </label>
+                {status ? (
+                  <button
+                    key="cancel"
+                    type="button"
+                    onClick={() => active.current?.abort()}
+                  >
+                    Cancel
+                  </button>
+                ) : (
+                  <button key="run" type="submit" className={s.primary}>
+                    Scan {mode === "Website" ? "store" : "page"}{" "}
+                    <ArrowRight size={16} />
+                  </button>
+                )}
+              </div>
+              {mode === "Website" ? (
+                <label className={s.option}>
+                  <input
+                    type="checkbox"
+                    checked={follow}
+                    disabled={!!status}
+                    onChange={(e) => check(e.target.checked)}
+                  />{" "}
+                  Include up to 4 product pages and any detected Shopify or
+                  WooCommerce catalog
+                </label>
+              ) : (
+                <p>
+                  Public page only. Seller account connection is unavailable.
+                  Sign-in or verification may block this scan.
+                </p>
+              )}
+            </>
           )}
         </form>
         {status && <p role="status">{status}</p>}
@@ -321,14 +339,14 @@ export default function StoreScan() {
                 {report.input.mode} · {report.source}
               </strong>
               <p>
-                {report.time} ·{" "}
-                {report.pages
-                  ? report.pages + " pages checked"
-                  : report.products + " catalog rows checked"}
+                {report.time} · {report.platform ? report.platform + " · " : ""}
+                {report.pages} {report.pages === 1 ? "page" : "pages"} checked
+                {report.products > 0 &&
+                  " · " + report.products + " catalog rows checked"}
                 {report.errors.length > 0 ? " · Partial scan" : ""}
               </p>
             </div>
-            {report.input.mode !== "Catalog file" && (
+            {
               <button
                 type="button"
                 disabled={!!status}
@@ -336,7 +354,7 @@ export default function StoreScan() {
               >
                 <RotateCw size={14} /> Recheck
               </button>
-            )}
+            }
           </div>
           {report.checked.length > 0 && (
             <details>
@@ -469,9 +487,8 @@ export default function StoreScan() {
             </>
           )}
           <p>
-            {report.pages
-              ? "Only initial HTML and recognized product links are checked. Review markup and indexing guidance against your store’s intended behavior."
-              : "Checks use the supplied fields. No stock or price data is inferred."}
+            Page checks use initial HTML. Catalog checks cover only publicly
+            available product data.
           </p>
         </div>
       )}

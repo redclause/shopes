@@ -1,7 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { productLinks, productChecks } from "../src/lib/store-page.ts";
 import {
+  publicCatalog,
+  productLinks,
+  productChecks,
+} from "../src/lib/store-page.ts";
+import {
+  channelUrl,
   scanPages,
   storeUrl,
   catalogTasks,
@@ -147,4 +152,45 @@ test("export quotes spreadsheet formulas and tracks reviewed tasks", () => {
   assert.ok(csv.includes("'=1+1"));
   assert.ok(csv.includes("'-1"));
   assert.match(csv, /Reviewed/);
+});
+test("website scan recognizes custom Shopify domains and WooCommerce without guessing untrusted API hosts", () => {
+  assert.deepEqual(
+    publicCatalog(
+      '<script>Shopify.shop = "demo-store.myshopify.com";</script>',
+      base,
+    ),
+    { platform: "Shopify", origin: "https://demo-store.myshopify.com" },
+  );
+  assert.deepEqual(publicCatalog("", "https://demo.myshopify.com/"), {
+    platform: "Shopify",
+    origin: "https://demo.myshopify.com",
+  });
+  assert.deepEqual(
+    publicCatalog(
+      '<link href="/wp-content/plugins/woocommerce/item.css">',
+      base,
+    ),
+    { platform: "WooCommerce", origin: "https://shop.example" },
+  );
+  assert.equal(
+    publicCatalog('Shopify.shop="demo.myshopify.com.evil.com"', base),
+    undefined,
+  );
+  assert.equal(publicCatalog("<!-- /wp-json/wc/store/ -->", base), undefined);
+  assert.equal(
+    publicCatalog("/wp-json/wc/store/", base + "product/lamp"),
+    undefined,
+  );
+});
+test("marketplace modes accept public product domains and reject lookalikes", () => {
+  assert.equal(
+    channelUrl("www.amazon.co.uk/dp/example", "Amazon").hostname,
+    "www.amazon.co.uk",
+  );
+  assert.equal(
+    channelUrl("shop.tiktok.com/view/product/123", "TikTok Shop").hostname,
+    "shop.tiktok.com",
+  );
+  assert.throws(() => channelUrl("amazon.com.example.org", "Amazon"));
+  assert.throws(() => channelUrl("faketiktok.com", "TikTok Shop"));
 });

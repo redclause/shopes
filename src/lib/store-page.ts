@@ -137,3 +137,30 @@ export function productChecks(blocks: string[], path: string) {
   );
   return checks;
 }
+
+// Use explicit platform markers from a successful homepage only.
+export function publicCatalog(html: string, address: string) {
+  const url = new URL(address);
+  if (
+    url.protocol !== "https:" ||
+    url.pathname !== "/" ||
+    url.port ||
+    url.username ||
+    url.password
+  )
+    return;
+  const source = html.replace(/<!--[\s\S]*?-->/g, "");
+  const shop = url.hostname.endsWith(".myshopify.com")
+    ? url.hostname
+    : source.match(
+        /\bShopify\.shop\s*=\s*["']([a-z0-9-]+\.myshopify\.com)["']/i,
+      )?.[1];
+  if (shop && /^[a-z0-9-]+\.myshopify\.com$/i.test(shop))
+    return { platform: "Shopify", origin: "https://" + shop.toLowerCase() };
+  if (
+    /\/wp-content\/plugins\/woocommerce\/|\/wp-json\/wc\/store\/|<body\b[^>]*\bwoocommerce-no-js\b/i.test(
+      source,
+    )
+  )
+    return { platform: "WooCommerce", origin: url.origin };
+}
