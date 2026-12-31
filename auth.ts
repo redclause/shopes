@@ -144,7 +144,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       clientSecret: meta.appSecret,
       checks: ["state"],
       client: { token_endpoint_auth_method: "client_secret_post" },
-      authorization: { url: "https://www.facebook.com/v25.0/dialog/oauth", params: { scope: "public_profile" } },
+      authorization: { url: "https://www.facebook.com/v25.0/dialog/oauth", params: meta.params.config_id ? { ...meta.params } : { scope: "public_profile" } },
       token: "https://graph.facebook.com/v25.0/oauth/access_token",
       userinfo: { url: "https://graph.facebook.com/v25.0/me?fields=id,name" },
       profile(profile) {

@@ -136,8 +136,8 @@ try {
         )
       ).location,
     );
-    assert.equal(u.searchParams.get("config_id"), null);
-    assert.equal(u.searchParams.get("scope"), "public_profile");
+    assert.equal(u.searchParams.get("config_id"), "456");
+    assert.equal(u.searchParams.get("scope"), "public_profile,catalog_management");
     assert.equal(
       u.searchParams.get("redirect_uri"),
       origin + "/api/auth/callback/facebook",
