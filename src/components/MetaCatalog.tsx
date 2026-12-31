@@ -41,6 +41,7 @@ export default function MetaCatalog() {
     [offset, page] = useState(0);
   const [manual, setManual] = useState("");
   const [denied, setDenied] = useState(false);
+  const [expanded, setExpanded] = useState(false);
   const [query, search] = useState("");
   const [filter, show] = useState("all");
   useEffect(() => {
@@ -52,6 +53,8 @@ export default function MetaCatalog() {
       setSigned(status.signedIn);
       setConnected(status.connected);
       const result = new URLSearchParams(location.search).get("meta");
+      if (["connected", "failed", "cancelled"].includes(result || ""))
+        setExpanded(true);
       if (result === "failed" || result === "cancelled")
         setNote("Connection was not completed. Try again when ready.");
       if (status.connected) {
@@ -60,12 +63,14 @@ export default function MetaCatalog() {
         setBusinesses(data.choices);
         if (data.denied) {
           setDenied(true);
-          setNote(
-            "Facebook is signed in, but catalog access was not granted. Reconnect to authorize catalog access.",
-          );
+          if (result === "connected")
+            setNote(
+              "Catalog access was not granted. You can keep using Shopes.",
+            );
           return;
         }
         if (data.match) {
+          setExpanded(true);
           setBusiness(data.match.id);
           setCatalogs(data.match.catalogs);
           if (data.match.catalogs.length === 1)
@@ -73,17 +78,20 @@ export default function MetaCatalog() {
         }
         if (data.partial)
           setNote(
-            "Some results may be missing. Choose a business or check a catalog ID.",
+            "Meta could not list all catalogs. You can still check a catalog ID from Commerce Manager.",
           );
         else if (!data.match)
           setNote(
-            "No catalogs were listed. You can check a catalog ID from Commerce Manager.",
+            "No catalogs found. You can connect one later or check a catalog ID.",
           );
       }
     }
     load()
-      .catch((e) => {
-        if (!signal.aborted) setNote(message(e));
+      .catch(() => {
+        if (!signal.aborted)
+          setNote(
+            "Catalog discovery is unavailable. You can still use your workspace or check a catalog ID.",
+          );
       })
       .finally(() => {
         if (!signal.aborted) setBusy(false);
@@ -159,220 +167,230 @@ export default function MetaCatalog() {
   }
   return (
     <section className={s.panel} id="meta" aria-busy={busy}>
-      <h2>Facebook &amp; Instagram</h2>
-      <p>
-        Read products from a shared Meta catalog. This scan cannot confirm
-        whether an item is published on either platform or on Marketplace.
-      </p>
-      {!connected && signed && (
+      <details
+        open={expanded}
+        onToggle={(e) => setExpanded(e.currentTarget.open)}
+      >
+        <summary>
+          Facebook &amp; Instagram ·{" "}
+          {catalogs.length ? "Review catalogs" : "Connect a catalog (optional)"}
+        </summary>
         <p>
-          Continue with Facebook to check which catalogs you can access. Your
-          Shopes sign-in stays the same.
+          Read products from a shared Meta catalog. This scan cannot confirm
+          whether an item is published on either platform or on Marketplace.
         </p>
-      )}
-      {!signed ? (
-        <a href="/login?callbackUrl=%2Fdashboard">
-          Sign in again to connect Meta
-        </a>
-      ) : (
-        <>
-          <div className={s.tools}>
-            <button disabled={busy} onClick={() => run("connect")}>
-              {connected ? "Reconnect Facebook" : "Check for Meta catalogs"}
-            </button>
-            {connected && (
-              <button disabled={busy} onClick={() => run("disconnect")}>
-                Disconnect Meta
-              </button>
-            )}
-          </div>
-          {connected && !denied && (
+        {(!connected || denied) && signed && (
+          <p>
+            Connect only if you manage a Meta catalog. Facebook will ask for
+            catalog management permission. Shopes only reads product data.
+          </p>
+        )}
+        {!signed ? (
+          <a href="/login?callbackUrl=%2Fdashboard">
+            Sign in again to connect Meta
+          </a>
+        ) : (
+          <>
             <div className={s.tools}>
-              {businesses.length > 0 && (
-                <label>
-                  Business
-                  <select
-                    disabled={busy}
-                    value={business}
-                    onChange={(e) => {
-                      const id = e.target.value;
-                      setBusiness(id);
-                      setCatalog("");
-                      setCatalogs([]);
-                      setItems(null);
-                      setNote("");
-                      if (id) void run("catalogs", id);
-                    }}
-                  >
-                    <option value="">Choose a business</option>
-                    {businesses.map((b) => (
-                      <option key={b.id} value={b.id}>
-                        {b.name} · {b.id}
-                      </option>
-                    ))}
-                  </select>
-                </label>
+              <button disabled={busy} onClick={() => run("connect")}>
+                {connected && !denied
+                  ? "Reconnect Facebook"
+                  : "Connect a catalog"}
+              </button>
+              {connected && !denied && (
+                <button disabled={busy} onClick={() => run("disconnect")}>
+                  Disconnect Meta
+                </button>
               )}
-              {catalogs.length > 0 && (
-                <>
+            </div>
+            {connected && !denied && (
+              <div className={s.tools}>
+                {businesses.length > 0 && (
                   <label>
-                    Catalog
+                    Business
                     <select
-                      disabled={busy || !catalogs.length}
-                      value={catalog}
+                      disabled={busy}
+                      value={business}
                       onChange={(e) => {
-                        setCatalog(e.target.value);
+                        const id = e.target.value;
+                        setBusiness(id);
+                        setCatalog("");
+                        setCatalogs([]);
                         setItems(null);
+                        setNote("");
+                        if (id) void run("catalogs", id);
                       }}
                     >
-                      <option value="">Choose a catalog</option>
-                      {catalogs.map((c) => (
-                        <option key={c.id} value={c.id}>
-                          {c.name} · {c.id}
+                      <option value="">Choose a business</option>
+                      {businesses.map((b) => (
+                        <option key={b.id} value={b.id}>
+                          {b.name} · {b.id}
                         </option>
                       ))}
                     </select>
                   </label>
-                  <button
-                    disabled={busy || !catalog}
-                    onClick={() => run("scan")}
-                  >
-                    {items ? "Scan again" : "Connect & scan catalog"}
-                  </button>
-                </>
-              )}
-            </div>
-          )}
-        </>
-      )}
-      {connected && !denied && (
-        <details>
-          <summary>Find a catalog by ID</summary>
-          <p>
-            In Commerce Manager, open your catalog and copy its numeric ID. Only
-            catalogs this Facebook account can read are available.
-          </p>
-          <form
-            className={s.tools}
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (!busy && /^\d{1,32}$/.test(manual.trim()))
-                void run("lookup", "");
-            }}
-          >
-            <label>
-              Catalog ID
-              <input
-                disabled={busy}
-                inputMode="numeric"
-                maxLength={32}
-                value={manual}
-                onChange={(e) => setManual(e.target.value)}
-              />
-            </label>
-            <button disabled={busy || !/^\d{1,32}$/.test(manual.trim())}>
-              Check access
-            </button>
-          </form>
-        </details>
-      )}
-      <p role="status">{busy ? "Loading…" : note}</p>
-      {items && (
-        <>
-          <p>
-            <strong>{items.length} products</strong> · {available} in stock ·{" "}
-            {sold} out of stock · {items.length - available - sold} other or
-            unknown · {flagged} with issues
-          </p>
-          {items.length > 0 && (
-            <div className={s.tools}>
+                )}
+                {catalogs.length > 0 && (
+                  <>
+                    <label>
+                      Catalog
+                      <select
+                        disabled={busy || !catalogs.length}
+                        value={catalog}
+                        onChange={(e) => {
+                          setCatalog(e.target.value);
+                          setItems(null);
+                        }}
+                      >
+                        <option value="">Choose a catalog</option>
+                        {catalogs.map((c) => (
+                          <option key={c.id} value={c.id}>
+                            {c.name} · {c.id}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <button
+                      disabled={busy || !catalog}
+                      onClick={() => run("scan")}
+                    >
+                      {items ? "Scan again" : "Connect & scan catalog"}
+                    </button>
+                  </>
+                )}
+              </div>
+            )}
+          </>
+        )}
+        {connected && !denied && (
+          <details>
+            <summary>Find a catalog by ID</summary>
+            <p>
+              In Commerce Manager, open your catalog and copy its numeric ID.
+              Only catalogs this Facebook account can read are available.
+            </p>
+            <form
+              className={s.tools}
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (!busy && /^\d{1,32}$/.test(manual.trim()))
+                  void run("lookup", "");
+              }}
+            >
               <label>
-                Search products
+                Catalog ID
                 <input
-                  type="search"
-                  placeholder="SKU or title"
-                  value={query}
-                  onChange={(e) => {
-                    search(e.target.value);
-                    page(0);
-                  }}
+                  disabled={busy}
+                  inputMode="numeric"
+                  maxLength={32}
+                  value={manual}
+                  onChange={(e) => setManual(e.target.value)}
                 />
               </label>
-              <label>
-                Show
-                <select
-                  value={filter}
-                  onChange={(e) => {
-                    show(e.target.value);
-                    page(0);
-                  }}
+              <button disabled={busy || !/^\d{1,32}$/.test(manual.trim())}>
+                Check access
+              </button>
+            </form>
+          </details>
+        )}
+        <p role="status">{busy ? "Loading…" : note}</p>
+        {items && (
+          <>
+            <p>
+              <strong>{items.length} products</strong> · {available} in stock ·{" "}
+              {sold} out of stock · {items.length - available - sold} other or
+              unknown · {flagged} with issues
+            </p>
+            {items.length > 0 && (
+              <div className={s.tools}>
+                <label>
+                  Search products
+                  <input
+                    type="search"
+                    placeholder="SKU or title"
+                    value={query}
+                    onChange={(e) => {
+                      search(e.target.value);
+                      page(0);
+                    }}
+                  />
+                </label>
+                <label>
+                  Show
+                  <select
+                    value={filter}
+                    onChange={(e) => {
+                      show(e.target.value);
+                      page(0);
+                    }}
+                  >
+                    <option value="all">All products</option>
+                    <option value="issues">Needs review</option>
+                    <option value="in stock">In stock</option>
+                    <option value="out of stock">Out of stock</option>
+                  </select>
+                </label>
+                <button onClick={download} disabled={!visible.length}>
+                  Export CSV ({visible.length})
+                </button>
+              </div>
+            )}
+            {!items.length ? (
+              <p>This catalog is empty.</p>
+            ) : !visible.length ? (
+              <p>No matching products.</p>
+            ) : null}
+            {visible.length > 0 && (
+              <div className={s.scroll}>
+                <table>
+                  <thead>
+                    <tr>
+                      {[
+                        "SKU / ID",
+                        "Product",
+                        "Price",
+                        "Availability",
+                        "Checks",
+                      ].map((h) => (
+                        <th key={h}>{h}</th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {visible
+                      .slice(offset, offset + 50)
+                      .map(({ row: r, warnings }) => (
+                        <tr key={r.sku}>
+                          <td>{r.sku}</td>
+                          <td>{r.title || "—"}</td>
+                          <td>{r.price || "—"}</td>
+                          <td>{r.availability || "—"}</td>
+                          <td>{warnings.join(", ") || "Complete"}</td>
+                        </tr>
+                      ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+            {visible.length > 50 && (
+              <div className={s.tools}>
+                <button disabled={!offset} onClick={() => page(offset - 50)}>
+                  Previous
+                </button>
+                <span>
+                  {offset + 1}–{Math.min(offset + 50, visible.length)}
+                </span>
+                <button
+                  disabled={offset + 50 >= visible.length}
+                  onClick={() => page(offset + 50)}
                 >
-                  <option value="all">All products</option>
-                  <option value="issues">Needs review</option>
-                  <option value="in stock">In stock</option>
-                  <option value="out of stock">Out of stock</option>
-                </select>
-              </label>
-              <button onClick={download} disabled={!visible.length}>
-                Export CSV ({visible.length})
-              </button>
-            </div>
-          )}
-          {!items.length ? (
-            <p>This catalog is empty.</p>
-          ) : !visible.length ? (
-            <p>No matching products.</p>
-          ) : null}
-          {visible.length > 0 && (
-            <div className={s.scroll}>
-              <table>
-                <thead>
-                  <tr>
-                    {[
-                      "SKU / ID",
-                      "Product",
-                      "Price",
-                      "Availability",
-                      "Checks",
-                    ].map((h) => (
-                      <th key={h}>{h}</th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {visible
-                    .slice(offset, offset + 50)
-                    .map(({ row: r, warnings }) => (
-                      <tr key={r.sku}>
-                        <td>{r.sku}</td>
-                        <td>{r.title || "—"}</td>
-                        <td>{r.price || "—"}</td>
-                        <td>{r.availability || "—"}</td>
-                        <td>{warnings.join(", ") || "Complete"}</td>
-                      </tr>
-                    ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-          {visible.length > 50 && (
-            <div className={s.tools}>
-              <button disabled={!offset} onClick={() => page(offset - 50)}>
-                Previous
-              </button>
-              <span>
-                {offset + 1}–{Math.min(offset + 50, visible.length)}
-              </span>
-              <button
-                disabled={offset + 50 >= visible.length}
-                onClick={() => page(offset + 50)}
-              >
-                Next
-              </button>
-            </div>
-          )}
-        </>
-      )}
+                  Next
+                </button>
+              </div>
+            )}
+          </>
+        )}
+      </details>
     </section>
   );
 }

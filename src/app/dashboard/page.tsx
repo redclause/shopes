@@ -135,7 +135,6 @@ export default async function DashboardPage() {
             <span className={styles.noticeStatus}><CheckCircle2 size={14} /> Account connected</span>
           </div>
 
-          {metaConfig() && <MetaCatalog />}
           <QueryReport dashboard />
 
           <section className={styles.section} id="projects" aria-labelledby="projects-title">
@@ -144,6 +143,8 @@ export default async function DashboardPage() {
             </div>
             <WorkspaceProjects />
           </section>
+
+          {metaConfig() && <MetaCatalog />}
 
           <section className={styles.section} id="audits" aria-labelledby="activity-title">
             <div className={styles.sectionHeading}>

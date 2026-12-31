@@ -158,3 +158,17 @@ test("pin HTTPS callback origin, configuration ID and app-bound cookie", async (
   process.env.META_APP_ID = "2";
   assert.equal(await open(metaCookie, "s", cookie.value), undefined);
 });
+
+test("failed catalog enumeration still allows a manual access check", async (t) => {
+  graph(t, (path) => {
+    if (path === "me/permissions") return permissions;
+    if (path === "987")
+      return { id: "987", name: "My shop", product_count: 10 };
+    return { error: "unavailable" };
+  });
+  assert.deepEqual(await findCatalogs("current"), {
+    choices: [],
+    partial: true,
+  });
+  assert.equal((await checkCatalog("current", "987")).name, "My shop");
+});

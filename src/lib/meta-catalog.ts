@@ -87,7 +87,8 @@ export async function findCatalogs(token: string) {
       /* An assigned catalog may still be readable. */
     }
   }
-  return assignedCatalogs(token);
+  // Some user tokens allow reading a known catalog but cannot enumerate assignments.
+  return assignedCatalogs(token).catch(() => ({ choices: [], partial: true }));
 }
 async function assignedCatalogs(token: string) {
   const { choices, partial } = await readChoices(token, [

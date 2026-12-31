@@ -122,31 +122,57 @@ try {
   });
   assert.equal((await call("/api/meta", "scan")).status, 401);
   assert.match((await call("/login")).text, /Continue with Facebook/);
-  const { csrfToken } = (await call("/api/auth/csrf")).json();
-  const u = new URL(
-    (
-      await call(
-        "/api/auth/signin/facebook",
-        null,
-        new URLSearchParams({ csrfToken, callbackUrl: origin + "/dashboard" }),
-      )
-    ).location,
+  async function facebookLogin(code) {
+    const { csrfToken } = (await call("/api/auth/csrf")).json();
+    const u = new URL(
+      (
+        await call(
+          "/api/auth/signin/facebook",
+          null,
+          new URLSearchParams({
+            csrfToken,
+            callbackUrl: origin + "/dashboard",
+          }),
+        )
+      ).location,
+    );
+    assert.equal(u.searchParams.get("config_id"), null);
+    assert.equal(u.searchParams.get("scope"), "public_profile");
+    assert.equal(
+      u.searchParams.get("redirect_uri"),
+      origin + "/api/auth/callback/facebook",
+    );
+    assert.ok(!u.searchParams.get("scope").includes("business_management"));
+    const r = await call(
+      "/api/auth/callback/facebook?code=" +
+        code +
+        "&state=" +
+        encodeURIComponent(u.searchParams.get("state")),
+    );
+    assert.equal(r.location, origin + "/dashboard");
+    assert.equal(
+      (await call("/api/auth/session")).json().loginProvider,
+      "facebook",
+    );
+  }
+  await facebookLogin("profile-only");
+  assert.equal((await call("/dashboard")).status, 200);
+  assert.equal((await call("/api/meta", "discover")).json().denied, true);
+  const optional = new URL((await call("/api/meta", "connect")).json().url);
+  assert.equal(optional.searchParams.get("config_id"), "456");
+  assert.match(optional.searchParams.get("scope"), /catalog_management/);
+  const cancel = await call(
+    "/api/meta?error=access_denied&state=" +
+      encodeURIComponent(optional.searchParams.get("state")),
   );
-  assert.equal(u.searchParams.get("config_id"), "456");
-  assert.equal(
-    u.searchParams.get("redirect_uri"),
-    origin + "/api/auth/callback/facebook",
-  );
-  assert.ok(!u.searchParams.get("scope").includes("business_management"));
-  const r = await call(
-    "/api/auth/callback/facebook?code=mock&state=" +
-      encodeURIComponent(u.searchParams.get("state")),
-  );
-  assert.equal(r.location, origin + "/dashboard");
+  assert.match(cancel.location, /meta=cancelled/);
   assert.equal(
     (await call("/api/auth/session")).json().loginProvider,
     "facebook",
   );
+  assert.equal((await call("/dashboard")).status, 200);
+  jar = {};
+  await facebookLogin("mock");
   assert.equal((await call("/api/meta")).json().connected, true);
   assert.equal(
     (await call("/api/meta", "discover")).json().match.catalogs[0].id,

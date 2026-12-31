@@ -49,10 +49,10 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
         <div style={{ marginTop: 38, width: 44, height: 44, borderRadius: 13, display: "grid", placeItems: "center", background: "#172d38", color: "#49DDF5" }}><ShieldCheck size={21} /></div>
         <p style={{ margin: "23px 0 10px", fontSize: 13, letterSpacing: ".08em", fontWeight: 800, color: "#B2BDCC" }}>YOUR SHOPES WORKSPACE</p>
         <h1 className="login-title" style={{ margin: "0 0 12px", fontSize: 40, lineHeight: 1.15, letterSpacing: "-.055em" }}>{t("signIn")}.</h1>
-        <p className="login-description" style={{ margin: "0 0 26px", color: "#B2BDCC", fontSize: 17, lineHeight: 1.8 }}>{facebook ? "Continue with Facebook to connect a Meta catalog, or sign in with Google and connect it later." : "Sign in securely with your Google account to access your workspace."}</p>
+        <p className="login-description" style={{ margin: "0 0 26px", color: "#B2BDCC", fontSize: 17, lineHeight: 1.8 }}>{facebook ? "Sign in with Facebook or Google to open your workspace." : "Sign in securely with your Google account to access your workspace."}</p>
         {facebook && <form action={signInWithFacebook} style={{ marginBottom: 16 }}>
           <button type="submit" style={{ width: "100%", padding: 14, border: 0, borderRadius: 10, background: "#1864cb", color: "white", fontSize: 16, fontWeight: 700, cursor: "pointer" }}>Continue with Facebook</button>
-          <small style={{ display: "block", marginTop: 8, color: "#b2bdcc" }}>Shopes requests business and catalog access to read products. You choose which catalog to scan.</small>
+          <small style={{ display: "block", marginTop: 8, color: "#b2bdcc" }}>No store required. You can connect a catalog later from your dashboard.</small>
         </form>}
         <GoogleOneTapButton className="google-signin-button" label="Continue with Google" redirectTo={callbackUrl} />
         <form action={signInWithGoogle} className="standard-google-fallback">

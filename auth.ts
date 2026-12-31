@@ -144,7 +144,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       clientSecret: meta.appSecret,
       checks: ["state"],
       client: { token_endpoint_auth_method: "client_secret_post" },
-      authorization: { url: "https://www.facebook.com/v25.0/dialog/oauth", params: meta.params },
+      authorization: { url: "https://www.facebook.com/v25.0/dialog/oauth", params: { scope: "public_profile" } },
       token: "https://graph.facebook.com/v25.0/oauth/access_token",
       userinfo: { url: "https://graph.facebook.com/v25.0/me?fields=id,name" },
       profile(profile) {
@@ -175,7 +175,12 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         token.loginProvider = account.provider === "facebook" ? "facebook" : "google";
         if (account.provider === "facebook" && account.access_token) {
           const ttl = account.expires_at ? account.expires_at - Date.now() / 1000 : 3600;
-          (await cookies()).set(await seal(metaCookie, key, account.access_token, ttl));
+          // Optional discovery must never prevent an authenticated user from signing in.
+          try {
+            (await cookies()).set(await seal(metaCookie, key, account.access_token, ttl));
+          } catch {
+            // The dashboard can request a fresh connection later.
+          }
         }
       }
       return token;

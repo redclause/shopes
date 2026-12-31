@@ -10,7 +10,10 @@ globalThis.fetch = async (req, opts) => {
   const reply = (data) => Response.json(data);
   if (u.pathname.endsWith("/oauth/access_token"))
     return reply({
-      access_token: "SIMULATED_PRIVATE",
+      access_token:
+        new URLSearchParams(opts?.body).get("code") === "profile-only"
+          ? "SIMULATED_PRIVATE_PROFILE"
+          : "SIMULATED_PRIVATE",
       token_type: "bearer",
       expires_in: 800,
     });
@@ -18,7 +21,11 @@ globalThis.fetch = async (req, opts) => {
     return reply({ id: "555", name: "Trial user" });
   if (u.pathname.endsWith("/me/permissions"))
     return reply({
-      data: [{ permission: "catalog_management", status: "granted" }],
+      data:
+        new Headers(opts?.headers).get("Authorization") ===
+        "Bearer SIMULATED_PRIVATE_PROFILE"
+          ? [{ permission: "public_profile", status: "granted" }]
+          : [{ permission: "catalog_management", status: "granted" }],
     });
   if (u.pathname.endsWith("/me/assigned_product_catalogs"))
     return reply({ data: [{ id: "987", name: "Test" }] });
