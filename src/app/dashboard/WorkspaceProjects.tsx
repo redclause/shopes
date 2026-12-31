@@ -87,7 +87,7 @@ export default function WorkspaceProjects() {
   return (
     <div className={styles.workspace}>
       <div className={styles.panel}>
-        <div className={styles.panelHead}><div><h3>Add a project</h3><p>Organize websites locally without connecting a database.</p></div><span>{projects.length} / 100</span></div>
+        <div className={styles.panelHead}><div><h3>Add a project</h3><p>Save your store and target market in this browser.</p></div><span>{projects.length} / 100</span></div>
         <form className={styles.form} onSubmit={addProject}>
           <label>Project name<input value={name} onChange={(event) => setName(event.target.value)} maxLength={80} placeholder="My online store" required /></label>
           <label>Website URL<input value={url} onChange={(event) => setUrl(event.target.value)} maxLength={2048} inputMode="url" placeholder="https://example.com" required /></label>

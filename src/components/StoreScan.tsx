@@ -2,7 +2,7 @@
 import { useState, useMemo, useEffect, useRef } from "react";
 import {
   Download,
-  ScanSearch,
+  ScanLine,
   ArrowRight,
   RotateCw,
   CheckCircle2,
@@ -17,6 +17,7 @@ import {
 } from "../lib/scan-report";
 import { readRows } from "../lib/store-reports";
 import { storefront } from "../lib/storefront";
+import ScanArt from "./ScanArt";
 import s from "./StoreScan.module.css";
 
 const modes = ["Website", "Shopify", "WooCommerce", "Catalog file"];
@@ -192,106 +193,111 @@ export default function StoreScan() {
   }
   return (
     <section className={s.panel} id="audits" aria-labelledby="scan-heading">
-      <div className={s.head}>
-        <div className={s.icon}>
-          <ScanSearch size={23} />
+      <div className={s.hero}>
+        <div className={s.art}>
+          <ScanArt />
         </div>
-        <div>
-          <h2 id="scan-heading">Store scan</h2>
-          <p>
-            Find issues and see what to fix first. No channel connection
-            required.
-          </p>
+        <div className={s.eyebrow}>
+          <ScanLine size={17} /> Store scanner
         </div>
+        <h2 id="scan-heading">What needs fixing?</h2>
+        <p>Scan your storefront or catalog for issues, ranked by priority.</p>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            void run({ mode, address, follow, file });
+          }}
+        >
+          <div role="group" className={s.modes} aria-label="Scan source">
+            {modes.map((m) => (
+              <button
+                key={m}
+                type="button"
+                disabled={!!status}
+                aria-pressed={mode === m}
+                onClick={() => {
+                  if (mode !== m) {
+                    choose(m);
+                    warn("");
+                    pick(undefined);
+                  }
+                }}
+              >
+                {m}
+              </button>
+            ))}
+          </div>
+          <div className={s.entry}>
+            {upload ? (
+              <label className={s.grow}>
+                <span>Product export</span>
+                <input
+                  type="file"
+                  required
+                  accept=".csv,.tsv,.json"
+                  disabled={!!status}
+                  onChange={(e) => pick(e.target.files?.[0])}
+                />
+              </label>
+            ) : (
+              <label className={s.grow}>
+                <span>
+                  {mode === "Website"
+                    ? "Store or product URL"
+                    : "Store homepage"}
+                </span>
+                <input
+                  ref={field}
+                  required
+                  maxLength={2048}
+                  type="text"
+                  inputMode="url"
+                  placeholder={
+                    mode === "Shopify"
+                      ? "your-store.myshopify.com"
+                      : "Enter a public store or product URL"
+                  }
+                  disabled={!!status}
+                  value={address}
+                  onChange={(e) => edit(e.target.value)}
+                />
+              </label>
+            )}
+            {status ? (
+              <button
+                key="cancel"
+                type="button"
+                onClick={() => active.current?.abort()}
+              >
+                Cancel
+              </button>
+            ) : (
+              <button key="run" type="submit" className={s.primary}>
+                Scan {upload ? "file" : "store"} <ArrowRight size={16} />
+              </button>
+            )}
+          </div>
+          {mode === "Website" ? (
+            <label className={s.option}>
+              <input
+                type="checkbox"
+                checked={follow}
+                disabled={!!status}
+                onChange={(e) => check(e.target.checked)}
+              />{" "}
+              Include up to four linked product pages on this site
+            </label>
+          ) : (
+            <p>
+              {upload
+                ? "CSV, TSV or flat JSON · 5 MB, 25,000 rows. Include SKU or ID, title, price, currency and availability. Files stay in this tab."
+                : "Public HTTPS catalog · up to 10 pages. If browser access or product variants prevent a full read, use Catalog file."}
+            </p>
+          )}
+        </form>
+        {status && <p role="status">{status}</p>}
+        {error && <p role="alert">{error}</p>}
       </div>
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          void run({ mode, address, follow, file });
-        }}
-      >
-        <div className={s.line}>
-          <label>
-            Source
-            <select
-              disabled={!!status}
-              value={mode}
-              onChange={(e) => {
-                choose(e.target.value);
-                warn("");
-                pick(undefined);
-              }}
-            >
-              {modes.map((m) => (
-                <option key={m}>{m}</option>
-              ))}
-            </select>
-          </label>
-          {upload ? (
-            <label className={s.grow}>
-              Product export
-              <input
-                type="file"
-                required
-                accept=".csv,.tsv,.json"
-                disabled={!!status}
-                onChange={(e) => pick(e.target.files?.[0])}
-              />
-            </label>
-          ) : (
-            <label className={s.grow}>
-              {mode === "Website" ? "Store or product URL" : "Store homepage"}
-              <input
-                ref={field}
-                required
-                maxLength={2048}
-                type="text"
-                inputMode="url"
-                placeholder={
-                  mode === "Shopify"
-                    ? "your-store.myshopify.com"
-                    : "yourstore.com"
-                }
-                disabled={!!status}
-                value={address}
-                onChange={(e) => edit(e.target.value)}
-              />
-            </label>
-          )}
-          {status ? (
-            <button
-              key="cancel"
-              type="button"
-              onClick={() => active.current?.abort()}
-            >
-              Cancel
-            </button>
-          ) : (
-            <button key="run" type="submit" className={s.primary}>
-              Scan {upload ? "file" : "store"} <ArrowRight size={16} />
-            </button>
-          )}
-        </div>
-        {mode === "Website" ? (
-          <label className={s.option}>
-            <input
-              type="checkbox"
-              checked={follow}
-              disabled={!!status}
-              onChange={(e) => check(e.target.checked)}
-            />{" "}
-            Include up to four linked product pages on this site
-          </label>
-        ) : (
-          <p>
-            {upload
-              ? "CSV, TSV or flat JSON · 5 MB, 25,000 rows. Include SKU or ID, title, price, currency and availability. Files stay in this tab."
-              : "Public HTTPS catalog · up to 10 pages. If browser access or product variants prevent a full read, use Catalog file."}
-          </p>
-        )}
-      </form>
-      {status && <p role="status">{status}</p>}
-      {error && <p role="alert">{error}</p>}
       {!!history.length && (
         <details>
           <summary>Recent reports in this tab ({history.length})</summary>

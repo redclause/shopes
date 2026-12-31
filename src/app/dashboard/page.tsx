@@ -8,20 +8,8 @@ import Link from "next/link";
 import { cookies } from "next/headers";
 import { getLocale, LOCALE_STORAGE_KEY } from "../../lib/i18n/languages";
 import { translate } from "../../lib/i18n/messages";
-import {
-  ArrowRight,
-  ArrowUpRight,
-  CircleHelp,
-  FileSearch,
-  Globe2,
-  LayoutDashboard,
-  Link2,
-  LogOut,
-  Settings2,
-  ShoppingBag,
-  Sparkles,
-  Target,
-} from "lucide-react";
+import { ArrowUpRight, FileSearch, Link2, Search, Boxes } from "lucide-react";
+import Workspace from "./Workspace";
 import styles from "./page.module.css";
 import { QueryReport } from "../../components/Reports";
 import WorkspaceProjects from "./WorkspaceProjects";
@@ -31,7 +19,6 @@ export const metadata: Metadata = {
   description: "Private Shopes account dashboard.",
   robots: { index: false, follow: false },
 };
-
 
 export default async function DashboardPage() {
   const cookieStore = await cookies();
@@ -43,16 +30,9 @@ export default async function DashboardPage() {
     redirect("/login?callbackUrl=%2Fdashboard");
   }
 
-  const provider = "loginProvider" in session && session.loginProvider === "facebook" ? "Facebook" : "Google";
   const user = session.user;
-  const displayName = user.name?.trim() || user.email?.split("@")[0] || "Shopes user";
-  const initials = displayName
-    .split(/[\s._-]+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase())
-    .join("") || "S";
-
+  const displayName =
+    user.name?.trim() || user.email?.split("@")[0] || "Shopes user";
   async function signOutAction() {
     "use server";
     const jar = await cookies();
@@ -61,94 +41,61 @@ export default async function DashboardPage() {
     await signOut({ redirectTo: "/" });
   }
 
+  const tools = [
+    [
+      "/keyword-research",
+      t("keywordResearch"),
+      "Find search terms for your products.",
+      Search,
+    ],
+    ["/audit", "Site audit", "Inspect a single page in detail.", FileSearch],
+    [
+      "/product-intelligence",
+      "Product intelligence",
+      "Review product listings and offers.",
+      Boxes,
+    ],
+    [
+      "/backlink-maker",
+      "Backlink Maker",
+      "Organize your link opportunities.",
+      Link2,
+    ],
+  ] as const;
   return (
-    <main className={styles.shell}>
-      <aside className={styles.sidebar}>
-        <Link href="/" className={styles.brand} aria-label={t("home")}>
-          <span className={styles.brandMark}><ShoppingBag size={18} /></span>
-          <span>shopes<span className={styles.brandDot}>.</span></span>
+    <Workspace
+      home={t("home")}
+      menu={
+        <UserMenu
+          name={displayName}
+          email={user.email || ""}
+          image={user.image}
+          signOutAction={signOutAction}
+        />
+      }
+      search={<QueryReport dashboard />}
+      projects={<WorkspaceProjects />}
+      meta={metaConfig() ? <MetaCatalog /> : null}
+    >
+      <StoreScan />
+      <div className={styles.toolsTitle}>
+        <h2>Store tools</h2>
+        <Link href="/blog">
+          {t("blog")} <ArrowUpRight size={15} />
         </Link>
-
-        <div className={styles.workspaceLabel}>WORKSPACE</div>
-        <div className={styles.workspaceCard}>
-          <span className={styles.workspaceIcon}><Globe2 size={17} /></span>
-          <span className={styles.workspaceCopy}><strong>My workspace</strong><small>Personal workspace</small></span>
-          <span className={styles.freeBadge}>FREE</span>
-        </div>
-
-        <nav className={styles.navigation} aria-label="Workspace navigation">
-          <span className={styles.navLabel}>OVERVIEW</span>
-          <a className={styles.navItemActive} href="#overview" aria-current="page"><LayoutDashboard size={17} /> {t("dashboard")}</a>
-          <a className={styles.navItem} href="#projects"><Globe2 size={17} /> Projects</a>
-          <a className={styles.navItem} href="/audit"><FileSearch size={17} /> Site audits</a>
-          <Link className={styles.navItem} href="/blog"><ShoppingBag size={17} /> {t("blog")}</Link>
-          <Link className={styles.navItem} href="/keyword-research"><Target size={17} /> {t("keywordResearch")}</Link>
-          <Link className={styles.navItem} href="/backlink-maker"><Link2 size={17} /> Backlink Maker</Link>
-          <Link className={styles.navItem} href="/product-intelligence"><Sparkles size={17} /> Product intelligence</Link>
-          <span className={styles.navLabel}>SHOPES</span>
-          <Link className={styles.navItem} href="/#platform"><Target size={17} /> Explore platform <ArrowUpRight size={14} /></Link>
-          <Link className={styles.navItem} href="/#platform"><Sparkles size={17} /> {t("home")} <ArrowUpRight size={14} /></Link>
-        </nav>
-
-        <div className={styles.sidebarBottom}>
-          <div className={styles.helpCard}>
-            <span className={styles.helpIcon}><CircleHelp size={17} /></span>
-            <strong>Getting started</strong>
-            <p>Check a store URL or import a catalog to see which products need attention.</p>
-            <Link href="#audits">Scan a store <ArrowRight size={14} /></Link>
-          </div>
-
-          <div className={styles.account}>
-            <span className={styles.avatar} aria-hidden="true">{initials}</span>
-            <span className={styles.accountText}><strong>{displayName}</strong><small>{user.email || provider + " account"}</small></span>
-            <form action={signOutAction}>
-              <button className={styles.signOut} type="submit" aria-label={t("signOut") + " of Shopes"} title={t("signOut")}><LogOut size={16} /></button>
-            </form>
-          </div>
-        </div>
-      </aside>
-
-      <section className={styles.mainPanel} id="overview">
-        <header className={styles.topbar}>
-          <div className={styles.breadcrumb}><span>{t("dashboard")}</span><span aria-hidden="true">/</span><strong>{t("dashboard")}</strong></div>
-          <div className={styles.topbarRight}>
-            <span className={styles.sessionBadge}><span /> Signed in securely</span>
-            <UserMenu name={displayName} email={user.email || ""} image={user.image} signOutAction={signOutAction} />
-          </div>
-        </header>
-
-        <div className={styles.content}>
-          <div className={styles.welcome}>
-            <div>
-              <div className={styles.eyebrow}><Sparkles size={14} /> YOUR SHOPES WORKSPACE</div>
-              <h1>Welcome back{user.name ? `, ${user.name.trim().split(/\s+/)[0]}` : ""}.</h1>
-              <p>Build a clearer picture of your store’s search visibility, one step at a time.</p>
-            </div>
-            <div className={styles.welcomeActions}><Link className={styles.primaryButton} href="#audits"><ArrowRight size={16} /> Scan a store</Link><Link className={styles.secondaryButton} href="/keyword-research"><Target size={16} /> {t("keywordResearch")}</Link></div>
-          </div>
-
-          <StoreScan />
-
-          <QueryReport dashboard />
-
-          <section className={styles.section} id="projects" aria-labelledby="projects-title">
-            <div className={styles.sectionHeading}>
-              <div><h2 id="projects-title">{t("workspaceProjects")}</h2><p>{t("organizeTargetWebsites")}</p></div>
-            </div>
-            <WorkspaceProjects />
-          </section>
-
-          {metaConfig() && <MetaCatalog />}
-
-          <section className={styles.accountPanel} aria-labelledby="account-title">
-            <div className={styles.accountPanelIcon}><Settings2 size={18} /></div>
-            <div className={styles.accountPanelCopy}><h2 id="account-title">Your account</h2><p>{user.email || provider + " account"} · Signed in with {provider}. Dedicated account settings are planned for the next phase.</p></div>
-            <form action={signOutAction}><button className={styles.secondaryButton} type="submit"><LogOut size={15} /> Sign out</button></form>
-          </section>
-
-          <footer className={styles.footer}><span>© {new Date().getFullYear()} Shopes</span><span>Always free · No credit card required</span></footer>
-        </div>
-      </section>
-    </main>
+      </div>
+      <div className={styles.tools}>
+        {tools.map(([href, name, description, Icon]) => (
+          <Link key={href} href={href}>
+            <span>
+              <Icon size={21} />
+            </span>
+            <ArrowUpRight size={18} />
+            <strong>{name}</strong>
+            <p>{description}</p>
+          </Link>
+        ))}
+      </div>
+    </Workspace>
   );
 }

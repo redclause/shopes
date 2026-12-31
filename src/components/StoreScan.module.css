@@ -10,27 +10,12 @@
   margin: 20px 0;
   font-size: 14px;
 }
-.head,
 .line,
 .panel button,
 .panel .option {
   display: flex;
   align-items: center;
   gap: 10px;
-}
-.head {
-  margin-bottom: 20px;
-  gap: 14px;
-}
-.icon {
-  display: grid;
-  place-items: center;
-  color: #226441;
-  background: #e7f7ed;
-  border-radius: 14px;
-  width: 46px;
-  height: 46px;
-  flex: none;
 }
 .panel h2 {
   font-size: 22px;
@@ -180,13 +165,232 @@
   .line > .grow {
     flex-basis: 100%;
   }
-  .head {
-    align-items: flex-start;
-  }
-  .icon {
-    display: none;
-  }
   .panel select {
     width: 100%;
+  }
+}
+.panel {
+  background: transparent;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  color: #29223e;
+}
+.hero {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse at 80% 65%, #53358c, transparent 52%), #271d40;
+  color: #fff;
+  border-radius: 24px;
+  padding: 36px 40px;
+}
+.art {
+  position: absolute;
+  right: 0;
+  top: 0;
+  height: 100%;
+  width: 38%;
+  z-index: -1;
+  mask-image: linear-gradient(90deg, transparent, #000 14%);
+}
+.art svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #defe87;
+  font-weight: 700;
+  text-transform: uppercase;
+  font-size: 12px;
+  letter-spacing: 0.11em;
+}
+.hero h2 {
+  font-size: clamp(33px, 3.25vw, 47px);
+  letter-spacing: -0.045em;
+  margin: 16px 0 8px;
+  line-height: 1.08;
+  color: white;
+}
+.hero p {
+  font-size: 15px;
+  color: #dfd6f1;
+}
+.hero form,
+.hero p {
+  max-width: 62%;
+}
+.modes {
+  display: flex;
+  gap: 20px;
+  margin: 23px 0 12px;
+  flex-wrap: wrap;
+}
+.modes button {
+  min-height: 32px;
+  font-size: 14px;
+  color: #d2c5ea;
+  padding: 0 0 6px;
+  border-radius: 0;
+  background: none;
+  border: none;
+  border-bottom: 2px solid transparent;
+}
+.modes button[aria-pressed="true"],
+.modes button:hover:not(:disabled) {
+  border-color: #dfff85;
+  color: white;
+  box-shadow: none;
+}
+.entry {
+  display: flex;
+  background: white;
+  color: #34294b;
+  align-items: center;
+  padding: 6px;
+  border-radius: 15px;
+  gap: 6px;
+}
+.entry label span {
+  position: absolute;
+  clip-path: inset(50%);
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+.entry input:not([type="checkbox"]) {
+  border: none;
+  min-height: 44px;
+  color: #28233d;
+}
+.entry button,
+.entry .primary {
+  border: none;
+  min-height: 46px;
+  border-radius: 10px;
+  background: #dbff83;
+  color: #251b37;
+  white-space: nowrap;
+  font-weight: 700;
+}
+.entry button:hover:not(:disabled) {
+  background: #c5f55b;
+}
+.hero .option {
+  color: #e6def4;
+  font-size: 13px;
+  margin-top: 15px;
+}
+.hero input[type="checkbox"] {
+  accent-color: #dfff85;
+}
+.hero [role="alert"] {
+  color: #ffd0c5;
+}
+.report,
+.panel details {
+  padding: 22px;
+  background: white;
+  border-radius: 18px;
+  border: 1px solid #e5dfed;
+  margin-top: 18px;
+}
+.panel summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.panel details .line {
+  margin-top: 12px;
+}
+.metrics button[aria-pressed="true"],
+.action {
+  background: #f4efff;
+  color: #4c3387;
+  border-color: #9773de;
+}
+@media (max-width: 940px) {
+  .hero {
+    padding: 28px;
+  }
+  .hero form,
+  .hero p {
+    max-width: 69%;
+  }
+  .art {
+    width: 31%;
+  }
+}
+@media (max-width: 760px) {
+  .hero form {
+    max-width: none;
+  }
+  .hero {
+    padding: 24px;
+  }
+  .art {
+    width: 152px;
+    height: 132px;
+    top: 8px;
+    right: 5px;
+  }
+  .hero h2 {
+    max-width: 70%;
+    font-size: 30px;
+  }
+  .hero p {
+    font-size: 14px;
+  }
+  .modes {
+    gap: 14px;
+  }
+  .modes button {
+    font-size: 13px;
+  }
+}
+@media (max-width: 560px) {
+  .hero {
+    padding: 21px 16px;
+    border-radius: 18px;
+  }
+  .art {
+    width: 120px;
+    height: 105px;
+  }
+  .hero h2 {
+    max-width: 65%;
+    font-size: 29px;
+  }
+  .hero p {
+    max-width: none;
+  }
+  .entry {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .entry input:not([type="checkbox"]) {
+    font-size: 16px;
+    padding-inline: 6px;
+  }
+  .modes {
+    gap: 5px;
+    justify-content: space-between;
+    margin-top: 16px;
+  }
+  .modes button {
+    font-size: 12px;
+  }
+  .hero input[type="checkbox"] {
+    flex: none;
+  }
+  .report {
+    padding: 14px;
+  }
+  .hero .option {
+    line-height: 1.4;
   }
 }
