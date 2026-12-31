@@ -1,3 +1,6 @@
+import Facebook from "next-auth/providers/facebook";
+import { cookies } from "next/headers";
+import { metaConfig,metaCookie,seal } from "./src/lib/meta-session";
 import NextAuth from "next-auth";
 import Google from "next-auth/providers/google";
 import Credentials from "next-auth/providers/credentials";
@@ -133,8 +136,22 @@ async function verifyGoogleOneTapCredential(
   }
 }
 
+const meta = metaConfig();
 export const { handlers, auth, signIn, signOut } = NextAuth({
   providers: [
+    ...(meta ? [Facebook({
+      clientId: meta.id,
+      clientSecret: meta.appSecret,
+      checks: ["state"],
+      client: { token_endpoint_auth_method: "client_secret_post" },
+      authorization: { url: "https://www.facebook.com/v25.0/dialog/oauth", params: { scope: "public_profile" } },
+      token: "https://graph.facebook.com/v25.0/oauth/access_token",
+      userinfo: { url: "https://graph.facebook.com/v25.0/me?fields=id,name" },
+      profile(profile) {
+        if (!profile.id) throw Error("Missing Facebook profile");
+        return { id: String(profile.id), name: profile.name || "Facebook user", email: null };
+      },
+    })] : []),
     Google({
       clientId,
       clientSecret,
@@ -150,6 +167,28 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       },
     }),
   ],
+  callbacks: {
+    async jwt({ token, account }) {
+      if (account) {
+        const key = crypto.randomUUID();
+        token.shopesSession = key;
+        token.loginProvider = account.provider === "facebook" ? "facebook" : "google";
+        if (account.provider === "facebook" && account.access_token) {
+          const ttl = account.expires_at ? account.expires_at - Date.now() / 1000 : 3600;
+          // Optional discovery must never prevent an authenticated user from signing in.
+          try {
+            (await cookies()).set(await seal(metaCookie, key, account.access_token, ttl));
+          } catch {
+            // The dashboard can request a fresh connection later.
+          }
+        }
+      }
+      return token;
+    },
+    session({ session, token }) {
+      return { ...session, shopesSession: token.shopesSession, loginProvider: token.loginProvider };
+    },
+  },
   session: {
     strategy: "jwt",
   },

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
-import { Download, Globe2, Plus, Trash2 } from "lucide-react";
+import { Download, Globe2, Plus, ScanSearch, Trash2 } from "lucide-react";
 import styles from "./WorkspaceProjects.module.css";
 
 type Project = { id: string; name: string; url: string; market: string; language: string; createdAt: string };
@@ -87,7 +87,7 @@ export default function WorkspaceProjects() {
   return (
     <div className={styles.workspace}>
       <div className={styles.panel}>
-        <div className={styles.panelHead}><div><h3>Add a project</h3><p>Organize websites locally without connecting a database.</p></div><span>{projects.length} / 100</span></div>
+        <div className={styles.panelHead}><div><h3>Add a project</h3><p>Save your store and target market in this browser.</p></div><span>{projects.length} / 100</span></div>
         <form className={styles.form} onSubmit={addProject}>
           <label>Project name<input value={name} onChange={(event) => setName(event.target.value)} maxLength={80} placeholder="My online store" required /></label>
           <label>Website URL<input value={url} onChange={(event) => setUrl(event.target.value)} maxLength={2048} inputMode="url" placeholder="https://example.com" required /></label>
@@ -102,7 +102,7 @@ export default function WorkspaceProjects() {
 
       <div className={styles.panel}>
         <div className={styles.panelHead}><div><h3>Your projects</h3><p>Saved in this browser, not on a server.</p></div><span>{projects.length} projects</span></div>
-        {projects.length === 0 ? <div className={styles.empty}><Globe2 size={24} /><strong>No projects yet</strong><p>Add a website above to keep its target market and language together.</p></div> : <ul className={styles.projectList}>{projects.map((project) => <li key={project.id}><span className={styles.projectIcon}><Globe2 size={17} /></span><div className={styles.projectCopy}><strong>{project.name}</strong><a href={project.url} target="_blank" rel="noreferrer">{project.url}</a><small>{project.market} · {project.language}</small></div><button className={styles.iconButton} type="button" onClick={() => removeProject(project.id)} aria-label={"Delete " + project.name} title="Delete project"><Trash2 size={16} /></button></li>)}</ul>}
+        {projects.length === 0 ? <div className={styles.empty}><Globe2 size={24} /><strong>No projects yet</strong><p>Add a website above to keep its target market and language together.</p></div> : <ul className={styles.projectList}>{projects.map((project) => <li key={project.id}><span className={styles.projectIcon}><Globe2 size={17} /></span><div className={styles.projectCopy}><strong>{project.name}</strong><a href={project.url} target="_blank" rel="noreferrer">{project.url}</a><small>{project.market} · {project.language}</small></div><button type="button" className={styles.iconButton} aria-label={"Scan " + project.name} title="Scan store" onClick={() => window.dispatchEvent(new CustomEvent("shopes:scan-project", {detail:project.url}))}><ScanSearch size={16} /></button><button className={styles.iconButton} type="button" onClick={() => removeProject(project.id)} aria-label={"Delete " + project.name} title="Delete project"><Trash2 size={16} /></button></li>)}</ul>}
       </div>
 
       <div className={styles.panel}>

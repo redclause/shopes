@@ -1,5 +1,7 @@
 "use client";
 
+import { LinkReport } from "../../components/Reports";
+
 import { useEffect, useMemo, useState } from "react";
 import type { FormEvent } from "react";
 import Link from "next/link";
@@ -253,9 +255,10 @@ export default function BacklinkMakerClient({ userName, userEmail, userImage, si
         <Link className={styles.back} href="/dashboard"><ArrowLeft size={15} /> Back to dashboard</Link>
         <section className={styles.intro}>
           <div className={styles.eyebrow}><Sparkles size={14} /> OFF-PAGE SEO WORKSPACE</div>
-          <h1>Backlink <span>Maker</span></h1>
+          <h1>Backlink <span>Checker &amp; Maker</span></h1>
           <p>Create ready-to-publish link snippets for any URL — a homepage, product page, blog post, or individual resource. Choose a format, copy it, and place it only where you have permission to add links.</p>
         </section>
+        <LinkReport />
         <form className={styles.formCard} onSubmit={handleGenerate}>
           <div className={styles.cardHeading}><span className={styles.iconTile}><Link2 size={19} /></span><div><h2>Build your backlink snippet</h2><p>Start with the exact page you want people to discover.</p></div></div>
           <label className={styles.field}>

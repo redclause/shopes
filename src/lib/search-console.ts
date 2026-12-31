@@ -1,0 +1,141 @@
+import { queries } from "./store-reports.ts";
+
+const base = "https://www.googleapis.com/webmasters/v3/sites";
+export const scope = "https://www.googleapis.com/auth/webmasters.readonly";
+async function request(token: string, path = "", body?: object) {
+  const res = await fetch(base + path, {
+    method: body ? "POST" : "GET",
+    body: body ? JSON.stringify(body) : undefined,
+    headers: {
+      Authorization: "Bearer " + token,
+      ...(body ? { "Content-Type": "application/json" } : {}),
+    },
+    redirect: "error",
+    cache: "no-store",
+    credentials: "omit",
+    signal: AbortSignal.timeout(20000),
+  });
+  if (!res.ok)
+    throw Error(
+      res.status === 401
+        ? "Access expired. Connect again."
+        : res.status === 403
+          ? "Check Search Console API access, property permission and Google consent."
+          : res.status === 429
+            ? "Google quota reached. Try later."
+            : "Google could not load the report (" + res.status + ").",
+    );
+  return res.json();
+}
+export async function properties(token: string): Promise<string[]> {
+  const data = await request(token);
+  return (data.siteEntry || [])
+    .filter((s: { permissionLevel: string }) =>
+      ["siteOwner", "siteFullUser", "siteRestrictedUser"].includes(
+        s.permissionLevel,
+      ),
+    )
+    .map((s: { siteUrl: string }) => s.siteUrl);
+}
+export async function performanceReport(
+  token: string,
+  site: string,
+  days: number,
+  filter: string,
+) {
+  const date = (offset: number) =>
+    new Intl.DateTimeFormat("sv-SE", {
+      timeZone: "America/Los_Angeles",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).format(new Date(Date.now() - offset * 86400000));
+  const startDate = date(days + 2),
+    endDate = date(3);
+  const data = await request(
+    token,
+    "/" + encodeURIComponent(site) + "/searchAnalytics/query",
+    {
+      startDate,
+      endDate,
+      dimensions: ["query"],
+      type: "web",
+      rowLimit: 25000,
+      ...(filter
+        ? {
+            dimensionFilterGroups: [
+              {
+                filters: [
+                  {
+                    dimension: "query",
+                    operator: "contains",
+                    expression: filter,
+                  },
+                ],
+              },
+            ],
+          }
+        : {}),
+    },
+  );
+  return {
+    startDate,
+    endDate,
+    rows: queries(
+      (data.rows || []).map(
+        (r: {
+          keys: string[];
+          clicks: number;
+          impressions: number;
+          position: number;
+        }) => ({
+          query: r.keys[0],
+          clicks: String(r.clicks),
+          impressions: String(r.impressions),
+          position: String(r.position),
+        }),
+      ),
+    ),
+  };
+}
+
+// Reuse the loaded report dates, even if the user opens a query after midnight.
+export async function queryPages(
+  token: string,
+  site: string,
+  dates: { startDate: string; endDate: string },
+  query: string,
+) {
+  const data = await request(
+    token,
+    "/" + encodeURIComponent(site) + "/searchAnalytics/query",
+    {
+      startDate: dates.startDate,
+      endDate: dates.endDate,
+      dimensions: ["page"],
+      type: "web",
+      rowLimit: 25,
+      dimensionFilterGroups: [
+        {
+          filters: [
+            { dimension: "query", operator: "equals", expression: query },
+          ],
+        },
+      ],
+    },
+  );
+  const rows: {
+    keys: string[];
+    clicks: number;
+    impressions: number;
+    position: number;
+  }[] = data.rows ?? [];
+  return queries(
+    rows.map((r) => ({
+      query: r.keys[0],
+      clicks: String(r.clicks),
+      impressions: String(r.impressions),
+      position: String(r.position),
+    })),
+  ).map(({ query: page, ...metrics }) => ({ page, ...metrics }));
+}

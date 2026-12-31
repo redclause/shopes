@@ -33,3 +33,11 @@
   color: #F8FAFF;
   font-weight: 800;
 }
+.workspace{grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);align-items:start}
+.panel{min-width:0;border-color:#e4dfed;border-radius:18px;box-shadow:none}
+.panel:last-child{grid-column:1/-1}
+.panelHead>span,.projectIcon{background:#f0eaff;color:#5e38ad}
+.form button{color:#fff;background:#382654;border-color:#382654}
+.empty{background:#f8f6fb;color:#61576e}
+.projectCopy a{color:#633cb1}
+@media(max-width:850px){.workspace{grid-template-columns:minmax(0,1fr)}}

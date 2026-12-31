@@ -1,5 +1,7 @@
 "use client";
 
+import { QueryReport } from "../../components/Reports";
+
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { ChangeEvent, FormEvent } from "react";
@@ -264,11 +266,14 @@ export default function KeywordResearchClient({ userName, userEmail, userImage, 
     </header>
 
     <section className={styles.intro}>
-      <div className={styles.eyebrow}><Sparkles size={14} /> INDEPENDENT KEYWORD ENGINE</div>
+      <div className={styles.eyebrow}><Sparkles size={14} /> SEARCH PERFORMANCE</div>
       <h1>Find your next <span>keyword opportunity.</span></h1>
-      <p>Discover related phrases with a deterministic local engine. Shopes does not call external SEO APIs, and it never invents verified search volume, keyword difficulty, or live rankings. CPC is shown only as a low-confidence, rule-based estimate—not observed advertising data.</p>
+      <p>Research real queries for your connected store or import a Search Console export.</p>
     </section>
-
+    <QueryReport />
+    <details>
+      <summary>Optional local brainstorming · generated ideas and estimates</summary>
+      <p>These suggestions and CPC estimates use local rules. They are separate from Google results.</p>
     <form className={styles.searchForm} onSubmit={generate}>
       <label className={styles.seedLabel} htmlFor="seed">{t("seedKeyword")}</label>
       <div className={styles.searchRow}>
@@ -330,6 +335,7 @@ export default function KeywordResearchClient({ userName, userEmail, userImage, 
       </>}
     </section>
 
+    </details>
     <section className={styles.results} aria-labelledby="serp-import-title">
       <div className={styles.resultsHead}><div><h2 id="serp-import-title">Analyze your own SERP dataset</h2><p>Import legitimate search-result data that you already have permission to use.</p></div>{dataset.length > 0 && <button className={styles.export} onClick={exportDataset}><Download size={15} /> Export dataset</button>}</div>
       <div className={styles.sourceNote}><FileUp size={17} /><div><strong>Local import only · No scraping or network requests</strong><p>Accepted formats: CSV or JSON, up to 2 MB and 5,000 valid rows. Include keyword/query and URL/link fields; optional columns include title, description/snippet, and rank/position.</p></div></div>

@@ -1,3 +1,4 @@
+import { metaConfig } from "../../lib/meta-session";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { translate } from "../../lib/i18n/messages";
@@ -27,6 +28,12 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
       ? requested
       : "/dashboard";
 
+  const facebook = Boolean(metaConfig());
+  async function signInWithFacebook() {
+    "use server";
+    await signIn("facebook", { redirectTo: callbackUrl });
+  }
+
   async function signInWithGoogle() {
     "use server";
     await signIn("google", { redirectTo: callbackUrl });
@@ -42,15 +49,18 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
         <div style={{ marginTop: 38, width: 44, height: 44, borderRadius: 13, display: "grid", placeItems: "center", background: "#172d38", color: "#49DDF5" }}><ShieldCheck size={21} /></div>
         <p style={{ margin: "23px 0 10px", fontSize: 13, letterSpacing: ".08em", fontWeight: 800, color: "#B2BDCC" }}>YOUR SHOPES WORKSPACE</p>
         <h1 className="login-title" style={{ margin: "0 0 12px", fontSize: 40, lineHeight: 1.15, letterSpacing: "-.055em" }}>{t("signIn")}.</h1>
-        <p className="login-description" style={{ margin: "0 0 26px", color: "#B2BDCC", fontSize: 17, lineHeight: 1.8 }}>{t("signIn")} securely with your Google account to access your workspace.</p>
+        <p className="login-description" style={{ margin: "0 0 26px", color: "#B2BDCC", fontSize: 17, lineHeight: 1.8 }}>{facebook ? "Sign in with Facebook or Google to open your workspace." : "Sign in securely with your Google account to access your workspace."}</p>
+        {facebook && <form action={signInWithFacebook} style={{ marginBottom: 16 }}>
+          <button type="submit" style={{ width: "100%", padding: 14, border: 0, borderRadius: 10, background: "#1864cb", color: "white", fontSize: 16, fontWeight: 700, cursor: "pointer" }}>Continue with Facebook</button>
+          <small style={{ display: "block", marginTop: 8, color: "#b2bdcc" }}>No store required. You can connect a catalog later from your dashboard.</small>
+        </form>}
         <GoogleOneTapButton className="google-signin-button" label="Continue with Google" redirectTo={callbackUrl} />
         <form action={signInWithGoogle} className="standard-google-fallback">
           <button type="submit">Use standard Google sign-in</button>
         </form>
-        <p style={{ margin: "19px 0 0", fontSize: 13, lineHeight: 1.8, color: "#8997AA" }}>Your Google client secret stays on the server and is never exposed in the browser.</p>
+        <p style={{ margin: "19px 0 0", fontSize: 13, lineHeight: 1.8, color: "#8997AA" }}>Shopes does not publish products or change your ads.</p>
         <Link href="/" style={{ marginTop: 28, display: "inline-flex", alignItems: "center", gap: 7, color: "#B2BDCC", fontSize: 14, fontWeight: 700, textDecoration: "none" }}><ArrowLeft size={14} /> {t("back")} to Shopes</Link>
       </section>
     </main>
   );
 }
-
