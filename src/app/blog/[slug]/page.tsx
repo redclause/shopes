@@ -1,6 +1,7 @@
+import {SiteHeader,SiteFooter} from "@/components/SiteChrome";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowLeft, ShoppingBag } from "lucide-react";
+
 import { notFound } from "next/navigation";
 import {
   getArticle,
@@ -105,21 +106,8 @@ export default async function BlogArticlePage({ params }: Props) {
   };
 
   return (
-    <main className={styles.blogPage}>
-      <header className={styles.articleHeader}>
-        <Link href="/" className={styles.articleBrand} aria-label="Shopes home">
-          <span className={styles.articleBrandMark}>
-            <ShoppingBag size={18} aria-hidden="true" />
-          </span>
-          <span>
-            shopes<span className={styles.articleBrandDot}>.</span>
-          </span>
-        </Link>
-        <Link href="/blog" className={styles.backLink}>
-          <ArrowLeft size={16} aria-hidden="true" />
-          <span>Back to articles</span>
-        </Link>
-      </header>
+    <><SiteHeader active="/blog"/><main className={styles.blogPage}>
+      <Link href="/blog" className={styles.backLink}>← All guides</Link>
 
       <article className={styles.articleWrap}>
         <p className={styles.eyebrow}>
@@ -146,6 +134,7 @@ export default async function BlogArticlePage({ params }: Props) {
           }}
         />
       </article>
-    </main>
+    </main><SiteFooter/></>
   );
 }
+

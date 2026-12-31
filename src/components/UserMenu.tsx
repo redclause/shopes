@@ -16,10 +16,10 @@ const links = [
   { href: "/shops", label: "Shop Directory", icon: Search },
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { href: "/keyword-research", label: "Keyword Research", icon: Search },
-  { href: "/ai-small", label: "AI Lab", icon: Bot },
+  { href: "/ai-small", label: "Snippet Preview", icon: Bot },
   { href: "/audit", label: "Site Audit", icon: FileSearch },
-  { href: "/product-intelligence", label: "Product Analysis", icon: Sparkles },
-  { href: "/backlink-maker", label: "Backlink Maker", icon: Link2 },
+  { href: "/product-intelligence", label: "Product Intelligence", icon: Sparkles },
+  { href: "/backlink-maker", label: "Backlinks", icon: Link2 },
   { href: "/blog", label: "Shopes Blog", icon: BookOpen },
 ];
 

@@ -1,5 +1,6 @@
 'use client';
-import Link from 'next/link';
+import {SiteHeader,SiteFooter} from "@/components/SiteChrome";
+
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowUpRight, Bookmark, Search, ShoppingBag, X } from 'lucide-react';
 import { filterShops, readSaved, type Shop } from '@/lib/shops/directory';
@@ -45,9 +46,7 @@ export default function ShopDirectory({ shops }: { shops: Shop[] }) {
   function reset() { setQuery(''); setCategory('All shops'); setSavedOnly(false); setPage(1); }
   function changePage(next: number) { setPage(next); resultsHeading.current?.scrollIntoView({ block: 'start' }); resultsHeading.current?.focus(); }
   return <div className={styles.root}>
-    <header className={styles.header}><Link className={styles.brand} href="/"><ShoppingBag size={24} />shopes<span>.</span></Link><nav aria-label="Directory navigation"><Link href="/">SEO tools</Link><Link href="/blog">Journal</Link><button aria-pressed={savedOnly} onClick={() => { setSavedOnly(!savedOnly); setPage(1); }}><Bookmark size={16} /> Saved <span>{saved.length}</span></button></nav></header>
-    <main className={styles.main}>
-      <section className={styles.hero}><div className={styles.eyebrow}><span /> THE SHOPPING DIRECTORY</div><h1>A world of shops.<br /><em>Your next great find.</em></h1><p>Independent labels, everyday favorites, and new discoveries.<br />Find your next online shop, all in one place.</p><div className={styles.stats}><span><b>{shops.length.toLocaleString('en-US')}</b> online shops</span><span><b>{categories.length - 1}</b> categories</span><span>Free to explore</span></div></section>
+    <SiteHeader active="/shops"/><main className="wrap"><section className={styles.hero}><h1>Shop Directory</h1><div className={styles.stats}><span><b>{shops.length.toLocaleString('en-US')}</b> online shops</span><span><b>{categories.length - 1}</b> categories</span><span>Free to explore</span></div></section>
       <section aria-label="Browse shops">
         <div className={styles.searchRow}><label className={styles.search}><Search size={20} /><input aria-label="Search shops" placeholder="Search shops, categories, or domains…" value={query} onChange={event => { setQuery(event.target.value); setPage(1); }} />{query && <button aria-label="Clear search" onClick={() => { setQuery(''); setPage(1); }}><X size={18} /></button>}</label><label className={styles.select}>Category<select value={category} onChange={event => { setCategory(event.target.value); setPage(1); }}>{categories.map(item => <option key={item}>{item}</option>)}</select></label></div>
         <div className={styles.tabs} ref={resultsHeading} tabIndex={-1}><button className={!savedOnly ? styles.active : ''} aria-pressed={!savedOnly} onClick={() => { setSavedOnly(false); setPage(1); }}>Explore all</button><button className={savedOnly ? styles.active : ''} aria-pressed={savedOnly} onClick={() => { setSavedOnly(true); setPage(1); }}><Bookmark size={15} /> Saved shops ({saved.length})</button><span aria-live="polite">{results.length.toLocaleString('en-US')} shops</span></div>
@@ -57,7 +56,8 @@ export default function ShopDirectory({ shops }: { shops: Shop[] }) {
         {results.length > 0 && <nav className={styles.pagination} aria-label="Shop pages"><button disabled={currentPage === 1} onClick={() => changePage(currentPage - 1)}>Previous</button><span>Page {currentPage} of {pages}</span><button disabled={currentPage === pages} onClick={() => changePage(currentPage + 1)}>Next</button></nav>}
       </section>
       <aside className={styles.note}><ShoppingBag size={20} /><div><strong>Real storefronts. A starting point for discovery.</strong><p>Listings are drawn from a July 2026 storefront directory. Individual shop details show when a direct storefront check is available. Inclusion is not an endorsement. Availability, delivery areas, and store policies can change. Saved shops stay in this browser.</p></div></aside>
-    </main><footer className={styles.footer}><Link href="/">shopes.</Link><span>A little discovery goes a long way.</span><Link href="/privacy">Privacy</Link></footer>
+    </main><SiteFooter/>
     {selected && <dialog ref={dialog} className={styles.dialog} aria-labelledby="shop-title" onCancel={() => setSelected(null)} onClose={() => setSelected(null)} onClick={event => { if (event.target === event.currentTarget) { const r = event.currentTarget.getBoundingClientRect(); if (event.clientX < r.left || event.clientX > r.right || event.clientY < r.top || event.clientY > r.bottom) setSelected(null); } }}><button autoFocus className={styles.close} aria-label="Close shop details" onClick={() => setSelected(null)}><X size={22} /></button><span className={styles.monogram}>{selected.name.slice(0, 2).toUpperCase()}</span><p className={styles.category}>{selected.category}</p><h2 id="shop-title">{selected.name}</h2><p className={styles.domain}>{selected.id}</p><p>Explore this online storefront for its current catalog, prices, and availability. Check delivery and returns directly with the shop before ordering.</p><div className={styles.detailMeta}><span>{selected.checkedAt ? "Storefront links checked" : "Directory snapshot"}</span><b>{selected.checkedAt || "July 20, 2026"}</b></div>{!selected.checkedAt && <p>Current availability has not been independently confirmed.</p>}<a className={styles.visit} href={selected.url} target="_blank" rel="noopener noreferrer">Visit online shop <ArrowUpRight size={18} /></a><button className={styles.saveWide} aria-pressed={saved.includes(selected.id)} onClick={() => toggleSaved(selected.id)}><Bookmark size={17} />{saved.includes(selected.id) ? 'Saved to your shops' : 'Save this shop'}</button></dialog>}
   </div>;
 }
+

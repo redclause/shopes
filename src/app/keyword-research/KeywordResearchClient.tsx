@@ -1,8 +1,9 @@
 "use client";
+import { SiteHeader, SiteFooter } from "../../components/SiteChrome";
 
 import { QueryReport } from "../../components/Reports";
 
-import Link from "next/link";
+
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { ChangeEvent, FormEvent } from "react";
 import { ArrowDownUp, Copy, Download, FileUp, Save, Search, Sparkles, Target, Upload, X } from "lucide-react";
@@ -254,25 +255,10 @@ export default function KeywordResearchClient({ userName, userEmail, userImage, 
     downloadCsv("shopes-imported-serp-data.csv", csv);
   }
 
-  return <main className={styles.shell}>
-    <header className={styles.header}>
-      <nav className={styles.back} aria-label="Main navigation">
-        <Link href="/dashboard">{t("dashboard")}</Link><Link href="/audit">Site Audit</Link><Link href="/keyword-research" aria-current="page">Keyword Research</Link><Link href="/product-intelligence">Product Analysis</Link><Link href="/">Home</Link>
-      </nav>
-      <div className={styles.headerActions}>
-        <span className={styles.free}>{t("freeForever").toUpperCase()}</span>
-        <UserMenu name={userName} email={userEmail} image={userImage} signOutAction={signOutAction} />
-      </div>
-    </header>
-
-    <section className={styles.intro}>
-      <div className={styles.eyebrow}><Sparkles size={14} /> SEARCH PERFORMANCE</div>
-      <h1>Find your next <span>keyword opportunity.</span></h1>
-      <p>Research real queries for your connected store or import a Search Console export.</p>
-    </section>
-    <QueryReport />
+  return <><SiteHeader active="/keyword-research" menu={<UserMenu name={userName} email={userEmail} image={userImage} signOutAction={signOutAction} />}/><main className="work"><h1>Keyword Research</h1>
+<QueryReport />
     <details>
-      <summary>Optional local brainstorming · generated ideas and estimates</summary>
+      <summary>Local keyword ideas and estimates</summary>
       <p>These suggestions and CPC estimates use local rules. They are separate from Google results.</p>
     <form className={styles.searchForm} onSubmit={generate}>
       <label className={styles.seedLabel} htmlFor="seed">{t("seedKeyword")}</label>
@@ -358,6 +344,7 @@ export default function KeywordResearchClient({ userName, userEmail, userImage, 
       <p><strong>Modelled CPC (USD):</strong> broad intent-based ranges (informational $0.05–$1.25; commercial $0.25–$2.75; transactional $0.35–$3.50; local $0.20–$2.50; navigational $0.05–$1.50; unclassified $0.05–$1.75). These ranges are uncalibrated, low-confidence placeholders—not market observations or predictions. They do not vary by country or niche. <strong>Unavailable without verified sources:</strong> monthly search volume, measured CPC, organic keyword difficulty, live rankings, and historical trends. Market selection is metadata only and does not imply market-specific search metrics.</p>
     </details>
 
-    <footer className={styles.footer}>Shopes is free to use. No external keyword API, database, paid provider, or automatic search-engine scraping is used.</footer>
-  </main>;
+    
+  </main><SiteFooter/></>;
 }
+

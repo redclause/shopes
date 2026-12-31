@@ -1,12 +1,13 @@
 "use client";
+import { SiteHeader, SiteFooter } from "../../components/SiteChrome";
 
 import { ChannelReport } from "../../components/Reports";
 
-import Link from "next/link";
+
 import { useMemo, useState } from "react";
 import {
   ArrowRight, BarChart3, Check, ChevronRight, CircleAlert, Clipboard,
-  FileUp, Globe2, Layers3, LoaderCircle, PackageSearch, Search, ShieldCheck, Sparkles, Target, TrendingUp
+  FileUp, Globe2, LoaderCircle, Search, ShieldCheck, Sparkles, Target, TrendingUp
 } from "lucide-react";
 import {
   buildRecommendations, scoreProduct, sentimentSignals,
@@ -98,6 +99,7 @@ function priorityClass(priority: ProductRecommendation["priority"]): string {
 export default function ProductIntelligenceClient({ userName, userEmail, userImage, signOutAction }: { userName: string; userEmail: string; userImage?: string | null; signOutAction: () => Promise<void> }) {
   const [url, setUrl] = useState("");
   const [competitorUrls, setCompetitorUrls] = useState(["", ""]);
+  const [source,setSource]=useState(0);
   const [result, setResult] = useState<AnalysisResponse | null>(null);
   const [catalog, setCatalog] = useState<ProductData[]>([]);
   const [selectedCatalogIndex, setSelectedCatalogIndex] = useState(0);
@@ -188,56 +190,23 @@ export default function ProductIntelligenceClient({ userName, userEmail, userIma
   }
 
   return (
-    <main className={styles.shell}>
-      <aside className={styles.sidebar}>
-        <Link href="/" className={styles.brand}><span className={styles.brandMark}><PackageSearch size={18} /></span><span>shopes<span>.</span></span></Link>
-        <div className={styles.sidebarLabel}>WORKSPACE</div>
-        <Link href="/dashboard" className={styles.navItem}><Layers3 size={16} /> Overview</Link>
-        <Link href="/audit" className={styles.navItem}><ShieldCheck size={16} /> SEO audit</Link>
-        <Link href="/keyword-research" className={styles.navItem}><Search size={16} /> Keyword research</Link>
-        <Link href="/product-intelligence" className={styles.navItemActive}><Sparkles size={16} /> Product intelligence</Link>
-        <div className={styles.sidebarFoot}><span className={styles.liveDot} /> FREE WORKSPACE</div>
-      </aside>
-
-      <section className={styles.main}>
-        <header className={styles.topbar}>
-          <nav className={styles.mainNav} aria-label="Main navigation">
-            <Link href="/dashboard">Dashboard</Link><Link href="/keyword-research">Keyword Research</Link><Link href="/audit">Site Audit</Link><Link href="/product-intelligence" aria-current="page">Product Analysis</Link>
-          </nav>
-          <div className={styles.topbarActions}>
-            <span className={styles.topbarBadge}><ShieldCheck size={14} /> Evidence-first analysis</span>
-            <UserMenu name={userName} email={userEmail} image={userImage} signOutAction={signOutAction} />
-          </div>
-        </header>
-
-        <div className={styles.pageHeading}>
-          <div>
-            <div className={styles.eyebrow}><span /> PRODUCT INTELLIGENCE / BETA</div>
-            <h1>Make every product <span>work harder.</span></h1>
-            <p>Audit product-page readiness, uncover conversion gaps, and create practical fixes from the evidence available on the page or in your catalog.</p>
-          </div>
-          <div className={styles.headingIcon}><PackageSearch size={27} /></div>
-        </div>
-
-        <ChannelReport />
-        <div className={styles.ingestGrid}>
-          <form className={styles.sourceCard} onSubmit={runAnalysis}>
-            <div className={styles.cardTop}><span className={styles.cardIcon}><Globe2 size={18} /></span><span className={styles.stepTag}>SOURCE 01</span></div>
-            <h2>Analyze a product URL</h2>
-            <p>Inspect public HTML, product metadata, structured data, images, price, and visible review signals.</p>
-            <label htmlFor="product-url">Product page URL</label>
+    <><SiteHeader active="/product-intelligence" menu={<UserMenu name={userName} email={userEmail} image={userImage} signOutAction={signOutAction} />}/><main className="work"><h1>Product Intelligence</h1>
+<nav className="tool-tabs" aria-label="Product source">
+  {["Product URL","Compare listings","Import catalog"].map((name,i)=><button key={name} aria-pressed={source===i} disabled={loading} onClick={()=>setSource(i)}>{name}</button>)}
+  <a href="/dashboard#meta">Facebook &amp; Instagram ↗</a></nav>
+  <div hidden={source!==1}><ChannelReport /></div>
+  <div hidden={source===1}>
+  <form hidden={source!==0} className={styles.sourceCard} onSubmit={runAnalysis}>
+  <label htmlFor="product-url">Product page URL</label>
             <div className={styles.urlField}><Globe2 size={16} /><input id="product-url" value={url} onChange={(event) => setUrl(event.target.value)} placeholder="https://store.com/products/item" required /></div>
             <div className={styles.competitorInputs}>
               <label>Optional competitor URLs <span>Compare up to 2 pages you choose</span></label>
-              {competitorUrls.map((value, index) => <input key={index} value={value} onChange={(event) => setCompetitorUrls((current) => current.map((entry, i) => i === index ? event.target.value : entry))} placeholder={index === 0 ? "https://competitor.com/product" : "https://another-store.com/item"} />)}
+              {competitorUrls.map((value, index) => <input aria-label={"Competitor URL "+(index+1)} key={index} value={value} onChange={(event) => setCompetitorUrls((current) => current.map((entry, i) => i === index ? event.target.value : entry))} placeholder={index === 0 ? "https://competitor.com/product" : "https://another-store.com/item"} />)}
             </div>
             <button className={styles.primaryButton} type="submit" disabled={loading}>{loading ? <LoaderCircle className={styles.spin} size={16} /> : <Search size={16} />}{loading ? "Analyzing page…" : "Run product audit"}<ArrowRight size={15} /></button>
           </form>
 
-          <div className={styles.sourceCard}>
-            <div className={styles.cardTop}><span className={styles.cardIconAlt}><FileUp size={18} /></span><span className={styles.stepTag}>SOURCE 02</span></div>
-            <h2>Upload catalog data</h2>
-            <p>Score up to 1,000 product rows locally. Your file is processed in this browser and is not uploaded to Shopes.</p>
+          <div hidden={source!==2} className={styles.sourceCard}><p>Score up to 1,000 product rows locally. Your file is processed in this browser and is not uploaded to Shopes.</p>
             <label className={styles.fileDrop}>
               <input type="file" accept=".csv,.json,application/json,text/csv" onChange={(event) => { void importCatalog(event.target.files?.[0]); event.currentTarget.value = ""; }} />
               <span className={styles.uploadIcon}><FileUp size={20} /></span>
@@ -268,7 +237,7 @@ export default function ProductIntelligenceClient({ userName, userEmail, userIma
           <>
             <section className={styles.scoreSection}>
               <div className={styles.scoreHero}>
-                <div className={styles.scoreRing} style={{ background: "conic-gradient(#55e5f4 " + score.overall * 3.6 + "deg, #26313e 0deg)" }}><div><strong>{score.overall}</strong><span>/100</span></div></div>
+                <div className={styles.scoreRing} style={{ background: "conic-gradient(#1469b8 " + score.overall * 3.6 + "deg, #e0eaf3 0deg)" }}><div><strong>{score.overall}</strong><span>/100</span></div></div>
                 <div className={styles.scoreCopy}><span className={styles.sectionKicker}>{selectedCatalogProduct ? "CATALOG PRODUCT" : "PRODUCT AUDIT RESULT"}</span><h2>{activeProduct.title || "Untitled product"}</h2><p>{activeProduct.url || "Imported catalog record"}{activeProduct.brand ? " · " + activeProduct.brand : ""}</p><div className={styles.scoreMeta}><span className={styles.scoreStatus}>{score.overall >= 80 ? "Strong readiness" : score.overall >= 60 ? "Needs optimization" : "Priority improvements"}</span><span><ShieldCheck size={13} /> Evidence coverage {score.coverage}%</span></div></div>
                 <div className={styles.scoreStat}><span>Detected price</span><strong>{formatPrice(activeProduct)}</strong><small>{activeProduct.availability || "Availability not detected"}</small></div>
               </div>
@@ -324,10 +293,7 @@ export default function ProductIntelligenceClient({ userName, userEmail, userIma
           </>
         )}
 
-        {!activeProduct && !loading && !error && <section className={styles.emptyState}><div className={styles.emptyIcon}><PackageSearch size={26} /></div><h2>Start with one product or a catalog.</h2><p>Shopes will evaluate product metadata, content, imagery, visible offer signals, and available review fields. The results are a practical starting point—not a substitute for live store analytics.</p><div className={styles.emptyChecklist}><span><Check size={14} /> Transparent 0–100 scoring</span><span><Check size={14} /> Critical / Recommended / Optional actions</span><span><Check size={14} /> Optional, user-supplied competitor comparison</span></div></section>}
-
-        <footer className={styles.footer}><span>SHOPES PRODUCT INTELLIGENCE · BETA</span><span><ShieldCheck size={13} /> No external AI or paid data API connected</span></footer>
-      </section>
-    </main>
+        </main><SiteFooter/></>
   );
 }
+

@@ -1033,7 +1033,8 @@ export function ChannelReport() {
   );
   return (
     <section className={s.panel}>
-      <h2>Check a sales channel or compare it with your store</h2>
+      <h2>Compare listings by SKU or ID</h2>
+      <details><summary>Supported formats and limits</summary>
       <p>
         Upload just a channel export to check titles, prices and stock. Live
         catalog checks appear separately for configured merchant accounts.
@@ -1048,6 +1049,7 @@ export function ChannelReport() {
         Columns: SKU, title, price, currency, availability. Use decimal points
         and ISO currency codes. Changing a currency clears that upload.
       </p>
+      </details>
       <div className={s.tools}>
         <button
           onClick={() => {
@@ -1057,7 +1059,7 @@ export function ChannelReport() {
         >
           {live
             ? "Switch to file import"
-            : "Connect public Shopify or WooCommerce store"}
+            : "Use public store URL"}
         </button>
       </div>
       {live ? (
