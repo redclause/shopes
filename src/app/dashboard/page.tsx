@@ -1,3 +1,4 @@
+import StoreScan from "../../components/StoreScan";
 import MetaCatalog from "../../components/MetaCatalog";
 import { metaConfig, metaCookie, flowCookie } from "../../lib/meta-session";
 import type { Metadata } from "next";
@@ -8,10 +9,8 @@ import { cookies } from "next/headers";
 import { getLocale, LOCALE_STORAGE_KEY } from "../../lib/i18n/languages";
 import { translate } from "../../lib/i18n/messages";
 import {
-  Activity,
   ArrowRight,
   ArrowUpRight,
-  CheckCircle2,
   CircleHelp,
   FileSearch,
   Globe2,
@@ -19,7 +18,6 @@ import {
   Link2,
   LogOut,
   Settings2,
-  ShieldCheck,
   ShoppingBag,
   Sparkles,
   Target,
@@ -81,7 +79,7 @@ export default async function DashboardPage() {
         <nav className={styles.navigation} aria-label="Workspace navigation">
           <span className={styles.navLabel}>OVERVIEW</span>
           <a className={styles.navItemActive} href="#overview" aria-current="page"><LayoutDashboard size={17} /> {t("dashboard")}</a>
-          <a className={styles.navItem} href="#projects"><Globe2 size={17} /> Projects <span className={styles.navCount}>0</span></a>
+          <a className={styles.navItem} href="#projects"><Globe2 size={17} /> Projects</a>
           <a className={styles.navItem} href="/audit"><FileSearch size={17} /> Site audits</a>
           <Link className={styles.navItem} href="/blog"><ShoppingBag size={17} /> {t("blog")}</Link>
           <Link className={styles.navItem} href="/keyword-research"><Target size={17} /> {t("keywordResearch")}</Link>
@@ -96,8 +94,8 @@ export default async function DashboardPage() {
           <div className={styles.helpCard}>
             <span className={styles.helpIcon}><CircleHelp size={17} /></span>
             <strong>Getting started</strong>
-            <p>Explore what Shopes can do while project storage and live audits are being built.</p>
-            <Link href="/#features">Explore features <ArrowRight size={14} /></Link>
+            <p>Check a store URL or import a catalog to see which products need attention.</p>
+            <Link href="#audits">Scan a store <ArrowRight size={14} /></Link>
           </div>
 
           <div className={styles.account}>
@@ -126,14 +124,10 @@ export default async function DashboardPage() {
               <h1>Welcome back{user.name ? `, ${user.name.trim().split(/\s+/)[0]}` : ""}.</h1>
               <p>Build a clearer picture of your store’s search visibility, one step at a time.</p>
             </div>
-            <div className={styles.welcomeActions}><Link className={styles.primaryButton} href="/audit"><ArrowRight size={16} /> Run an audit</Link><Link className={styles.secondaryButton} href="/keyword-research"><Target size={16} /> {t("keywordResearch")}</Link></div>
+            <div className={styles.welcomeActions}><Link className={styles.primaryButton} href="#audits"><ArrowRight size={16} /> Scan a store</Link><Link className={styles.secondaryButton} href="/keyword-research"><Target size={16} /> {t("keywordResearch")}</Link></div>
           </div>
 
-          <div className={styles.notice} role="note">
-            <span className={styles.noticeIcon}><ShieldCheck size={18} /></span>
-            <div><strong>Your workspace is ready</strong><p>Connect Search Console separately to see the Google queries for your store.</p></div>
-            <span className={styles.noticeStatus}><CheckCircle2 size={14} /> Account connected</span>
-          </div>
+          <StoreScan />
 
           <QueryReport dashboard />
 
@@ -145,19 +139,6 @@ export default async function DashboardPage() {
           </section>
 
           {metaConfig() && <MetaCatalog />}
-
-          <section className={styles.section} id="audits" aria-labelledby="activity-title">
-            <div className={styles.sectionHeading}>
-              <div><h2 id="activity-title">Workspace overview</h2><p>Live results will appear after the required services are connected.</p></div>
-              <span className={styles.countBadge}>No saved history</span>
-              <Link className={styles.secondaryButton} href="/audit"><FileSearch size={15} /> Run a technical audit <ArrowRight size={15} /></Link>
-            </div>
-            <div className={styles.metricGrid}>
-              <article className={styles.metricCard}><span className={styles.metricIcon}><Activity size={18} /></span><span className={styles.metricLabel}>AUDITS COMPLETED</span><strong>—</strong><p>No audits have run yet.</p></article>
-              <article className={styles.metricCard}><span className={styles.metricIcon}><Target size={18} /></span><span className={styles.metricLabel}>SEO OPPORTUNITIES</span><strong>—</strong><p>Insights require real audit data.</p></article>
-              <article className={styles.metricCard}><span className={styles.metricIcon}><FileSearch size={18} /></span><span className={styles.metricLabel}>ISSUES TO REVIEW</span><strong>—</strong><p>Website crawling is not connected.</p></article>
-            </div>
-          </section>
 
           <section className={styles.accountPanel} aria-labelledby="account-title">
             <div className={styles.accountPanelIcon}><Settings2 size={18} /></div>

@@ -1,0 +1,192 @@
+.panel {
+  background: #fff;
+  color: var(--ink, #203229);
+  border: 1px solid var(--line, #e5ebe4);
+  padding: clamp(16px, 3vw, 28px);
+  border-radius: 20px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  scroll-margin-top: 85px;
+  margin: 20px 0;
+  font-size: 14px;
+}
+.head,
+.line,
+.panel button,
+.panel .option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.head {
+  margin-bottom: 20px;
+  gap: 14px;
+}
+.icon {
+  display: grid;
+  place-items: center;
+  color: #226441;
+  background: #e7f7ed;
+  border-radius: 14px;
+  width: 46px;
+  height: 46px;
+  flex: none;
+}
+.panel h2 {
+  font-size: 22px;
+  margin: 0;
+  letter-spacing: -0.6px;
+}
+.panel p {
+  margin: 6px 0;
+  color: #56685e;
+  font-size: 13px;
+  line-height: 1.55;
+}
+.line {
+  flex-wrap: wrap;
+  align-items: flex-end;
+}
+.panel label {
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  min-width: 0;
+  max-width: 100%;
+}
+.panel .option {
+  cursor: pointer;
+  font-weight: 500;
+  margin: 12px 0 0;
+  gap: 7px;
+}
+.panel input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: #247a50;
+}
+.grow {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+.panel select,
+.panel input:not([type="checkbox"]),
+.panel button {
+  background: white;
+  border: 1px solid #ccd9ce;
+  border-radius: 10px;
+  padding: 10px 12px;
+  min-height: 42px;
+  min-width: 0;
+  max-width: 100%;
+  font: inherit;
+  color: inherit;
+}
+.panel input:not([type="checkbox"]) {
+  width: 100%;
+  font-weight: 400;
+  font-size: 15px;
+}
+.panel button {
+  cursor: pointer;
+  justify-content: center;
+  font-weight: 650;
+}
+.panel .primary {
+  background: #216844;
+  color: white;
+  border-color: #216844;
+  padding-inline: 20px;
+}
+.panel button:hover:not(:disabled) {
+  border-color: #247a50;
+  box-shadow: 0 2px 6px #204e2d1a;
+}
+.panel button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.panel [role="alert"] {
+  color: #a43121;
+}
+.report,
+.card {
+  border-top: 1px solid #e5ebe4;
+  margin-top: 18px;
+  padding-top: 18px;
+}
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+  margin: 16px 0;
+}
+.metrics button {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  font-size: 12px;
+  color: #526358;
+  text-align: left;
+}
+.metrics button[aria-pressed="true"] {
+  background: #eef9f0;
+  border-color: #439465;
+  color: #175435;
+}
+.metrics b {
+  font-size: 23px;
+}
+.card .line {
+  align-items: center;
+}
+.card .option {
+  margin: 0;
+}
+.card span {
+  font-weight: 700;
+  font-size: 12px;
+  padding: 4px 9px;
+  border-radius: 7px;
+  background: #ecf1fa;
+  color: #385776;
+}
+.card [data-priority="High"] {
+  color: #9f3020;
+  background: #fff0eb;
+}
+.card [data-priority="Medium"] {
+  color: #805218;
+  background: #fff4da;
+}
+.action {
+  padding: 11px 14px;
+  border-left: 3px solid #64ab7f;
+  background: #f4faf5;
+  color: #245b3e;
+  line-height: 1.5;
+  margin: 10px 0 15px;
+}
+@media (max-width: 640px) {
+  .metrics {
+    grid-template-columns: 1fr 1fr;
+  }
+  .line > label:not(.option),
+  .line > .primary {
+    width: 100%;
+  }
+  .line > .grow {
+    flex-basis: 100%;
+  }
+  .head {
+    align-items: flex-start;
+  }
+  .icon {
+    display: none;
+  }
+  .panel select {
+    width: 100%;
+  }
+}

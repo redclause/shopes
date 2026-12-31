@@ -1,3 +1,4 @@
+import { productChecks, productLinks } from "../../../lib/store-page";
 import { fetchPublicHtml } from "../../../lib/audit/cloudflare-transport";
 import { NextResponse } from "next/server";
 import { auth } from "../../../../auth";
@@ -26,7 +27,7 @@ function cleanText(value: string): string {
   return value.replace(/<[^>]*>/g, " ").replace(/&nbsp;/gi, " ").replace(/&amp;/gi, "&").replace(/&quot;/gi, '"').replace(/&#39;|&apos;/gi, "'").replace(/&lt;/gi, "<").replace(/&gt;/gi, ">").replace(/\s+/g, " ").trim();
 }
 
-function auditHtml(html: string, status: number, pageUrl: string): Finding[] {
+function auditHtml(html: string, status: number, pageUrl: string, store = false): Finding[] {
   const findings: Finding[] = [];
   const titleMatch = html.match(/<title\b[^>]*>([\s\S]*?)<\/title\s*>/i);
   const title = titleMatch ? cleanText(titleMatch[1]) : "";
@@ -102,6 +103,7 @@ function auditHtml(html: string, status: number, pageUrl: string): Finding[] {
   const h1Matches = Array.from(html.matchAll(/<h1\b[^>]*>([\s\S]*?)<\/h1\s*>/gi));
   const emptyH1 = h1Matches.filter((match) => !cleanText(match[1])).length;
   findings.push({ id: "heading-content", title: "H1 content", status: headings.h1 > 0 && emptyH1 === 0 ? "pass" : "warning", detail: headings.h1 === 0 ? "No H1 element was found." : emptyH1 ? emptyH1 + " H1 element(s) have no readable text." : headings.h1 + " H1 element(s) contain readable text; heading hierarchy across the page was not fully evaluated." });
+  if (store) findings.push(...productChecks(jsonLdScripts.map(m => m[2].replace(/^\s*<!--|-->\s*$/g, "").trim()), base.pathname));
   return findings;
 }
 
@@ -112,15 +114,19 @@ export async function POST(request: Request) {
   }
 
   try {
-    const body = await request.json() as { url?: unknown };
+    const body = await request.json() as { url?: unknown; store?: boolean };
     if (typeof body.url !== "string" || body.url.trim().length === 0 || body.url.length > 2_048) {
       return NextResponse.json({ error: "Enter a website URL up to 2,048 characters long." }, { status: 400 });
     }
     const initial = new URL(body.url.trim().includes("://") ? body.url.trim() : "https://" + body.url.trim());
     const fetched = await fetchPublicHtml(initial.toString());
-    const findings = auditHtml(fetched.html, fetched.status, fetched.finalUrl);
+    const findings = auditHtml(fetched.html, fetched.status, fetched.finalUrl, body.store === true);
+    const productPages = body.store === true && fetched.status === 200
+      ? productLinks((fetched.html.replace(/<!--[\s\S]*?-->|<script\b[^>]*>[\s\S]*?<\/script\s*>/gi, "").match(/<a\b[^>]*>/gi) || []).map(tag => attributes(tag).href), fetched.finalUrl)
+      : undefined;
     return NextResponse.json({
       url: fetched.finalUrl,
+      productPages,
       status: fetched.status,
       checkedAt: new Date().toISOString(),
       findings,

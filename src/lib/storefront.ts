@@ -3,12 +3,16 @@ type WooProduct = {
   id: number;
   sku: string;
   name: string;
+  images?: { src: string }[];
+  description?: string;
   is_in_stock: boolean;
   prices: { currency_code: string; price: string; currency_minor_unit: number };
   type: string;
 };
 type ShopifyProduct = {
   title: string;
+  featuredImage?: { url: string } | null;
+  description?: string;
   variants: {
     nodes: {
       id: string;
@@ -22,10 +26,10 @@ type ShopifyProduct = {
 const query = `query Catalog($after:String) {
  products(first:20,after:$after){
  pageInfo{hasNextPage endCursor}
- nodes{title variants(first:15){pageInfo{hasNextPage} nodes{id sku availableForSale price{amount currencyCode}}}}
+ nodes{title featuredImage{url} description(truncateAt:500) variants(first:15){pageInfo{hasNextPage} nodes{id sku availableForSale price{amount currencyCode}}}}
  }
 }`;
-async function request(url: string, body?: object) {
+async function request(url: string, body?: object, signal?: AbortSignal) {
   const response = await fetch(url, {
     method: body ? "POST" : "GET",
     body: body ? JSON.stringify(body) : undefined,
@@ -34,7 +38,9 @@ async function request(url: string, body?: object) {
     redirect: "error",
     referrerPolicy: "no-referrer",
     cache: "no-store",
-    signal: AbortSignal.timeout(12000),
+    signal: signal
+      ? AbortSignal.any([signal, AbortSignal.timeout(12000)])
+      : AbortSignal.timeout(12000),
   });
   if (!response.ok || !response.body)
     throw Error("Store API unavailable. Use a catalog export.");
@@ -54,7 +60,11 @@ async function request(url: string, body?: object) {
   }
   return JSON.parse(text + decoder.decode());
 }
-export async function storefront(url: string, platform: string) {
+export async function storefront(
+  url: string,
+  platform: string,
+  signal?: AbortSignal,
+) {
   const root = new URL(url);
   if (
     root.protocol !== "https:" ||
@@ -74,10 +84,14 @@ export async function storefront(url: string, platform: string) {
     if (platform === "Shopify") {
       if (!root.hostname.endsWith(".myshopify.com"))
         throw Error("Enter your https://name.myshopify.com store address.");
-      const result = await request(root.origin + "/api/2026-10/graphql.json", {
-        query,
-        variables: { after },
-      });
+      const result = await request(
+        root.origin + "/api/2026-10/graphql.json",
+        {
+          query,
+          variables: { after },
+        },
+        signal,
+      );
       if (result.errors?.length || !result.data?.products)
         throw Error("Public Storefront API unavailable. Use a Shopify export.");
       const products = result.data.products;
@@ -89,6 +103,8 @@ export async function storefront(url: string, platform: string) {
             sku: v.sku,
             id: v.id,
             title: product.title,
+            image: product.featuredImage?.url || "",
+            description: product.description || "",
             availability: String(v.availableForSale),
             price: v.price.amount,
             currency: v.price.currencyCode,
@@ -99,6 +115,8 @@ export async function storefront(url: string, platform: string) {
     } else if (platform === "WooCommerce") {
       const items: WooProduct[] = await request(
         root.origin + "/wp-json/wc/store/v1/products?per_page=50&page=" + page,
+        undefined,
+        signal,
       );
       if (!Array.isArray(items)) throw Error("Invalid Store API response.");
       for (const p of items) {
@@ -111,6 +129,8 @@ export async function storefront(url: string, platform: string) {
           sku: p.sku,
           id: String(p.id),
           title: p.name,
+          image: p.images?.[0]?.src || "",
+          description: p.description || "",
           availability: String(p.is_in_stock),
           price:
             /^\d+$/.test(price) &&
