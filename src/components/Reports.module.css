@@ -1,24 +1,24 @@
 .panel {
   background: #fff;
-  color: #202338;
+  color: var(--ink);
   border: 1px solid #dfe4ee;
-  border-radius: 20px;
-  padding: clamp(16px, 3vw, 30px);
-  margin: 24px auto;
-  max-width: 1120px;
+  border-radius: 4px;
+  padding: 16px;
+  margin: 0 0 16px;
+  max-width: 100%;
   width: 100%;
   min-width: 0;
   overflow-wrap: anywhere;
   box-sizing: border-box;
 }
 .panel h2 {
-  font-size: 23px;
+  font-size: 17px;
   letter-spacing: -0.6px;
   margin: 0 0 10px;
 }
 .panel p,
 .panel small {
-  color: #566277;
+  color: var(--muted);
   line-height: 1.6;
   font-size: 14px;
   margin: 10px 0;
@@ -42,7 +42,7 @@
 .panel button {
   box-sizing: border-box;
   border: 1px solid #d6dcea;
-  border-radius: 10px;
+  border-radius: 4px;
   background: white;
   color: #223;
   max-width: 100%;
@@ -53,7 +53,7 @@
 }
 .panel button {
   cursor: pointer;
-  background: #4338ca;
+  background: var(--blue);
   color: white;
   border-color: transparent;
   font-weight: 600;
@@ -75,7 +75,7 @@
 }
 .scroll td,
 .scroll th {
-  padding: 12px 9px;
+  padding: 10px 12px;
   border-bottom: 1px solid #eee;
   min-width: 75px;
 }
@@ -83,7 +83,7 @@
   min-width: 160px;
 }
 .scroll th {
-  background: #f5f7fc;
+  background: var(--soft);
   position: sticky;
   top: 0;
 }
@@ -91,12 +91,12 @@
   color: #a42323;
 }
 .panel a {
-  color: #4338ca;
+  color: var(--blue);
   text-decoration: underline;
 }
 .panel button.query {
   background: transparent;
-  color: #4338ca;
+  color: var(--blue);
   padding: 4px 0;
   text-align: left;
   text-decoration: underline;
@@ -107,4 +107,34 @@
   cursor: pointer;
   font-weight: 600;
   padding: 12px 0;
+}
+.tools {
+  align-items: end;
+}
+.tools label:has(input[type="url"]) {
+  flex: 1;
+  min-width: min(235px, 100%);
+}
+.panel input[type="file"] {
+  padding: 5px;
+  background: var(--soft);
+  max-width: 100%;
+}
+.panel input::file-selector-button {
+  background: white;
+  border: 1px solid #b6c6d6;
+  padding: 4px 10px;
+  border-radius: 3px;
+  margin-right: 8px;
+  cursor: pointer;
+  color: var(--ink);
+}
+.panel details {
+  padding: 0;
+  border: none;
+}
+.panel summary {
+  font-size: 13px;
+  color: var(--blue);
+  padding: 6px 0;
 }

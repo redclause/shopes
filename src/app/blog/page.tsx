@@ -1,6 +1,7 @@
+import {SiteHeader,SiteFooter} from "@/components/SiteChrome";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ShoppingBag } from "lucide-react";
+
 import { ARTICLE_COUNT, getArticleMeta } from "../../lib/blog/shopping-articles";
 import styles from "./blog.module.css";
 
@@ -67,20 +68,11 @@ export default function BlogIndexPage() {
           __html: JSON.stringify(structuredData).replace(/</g, "\\u003c")
         }}
       />
-      <main className={styles.blogPage}>
-        <header className={styles.articleHeader}>
-          <Link href="/" className={styles.articleBrand} aria-label="Shopes home">
-            <span className={styles.articleBrandMark}>
-              <ShoppingBag size={18} aria-hidden="true" />
-            </span>
-            <span>
-              shopes<span className={styles.articleBrandDot}>.</span>
-            </span>
-          </Link>
-        </header>
+      <><SiteHeader active="/blog"/><main className={styles.blogPage}>
+        
         <div className={styles.container}>
           <p className={styles.eyebrow}>Shopes Blog</p>
-          <h1 className={styles.title}>Online shopping knowledge.</h1>
+          <h1 className={styles.title}>Shopping guides</h1>
           <p className={styles.intro}>
             Practical guides for researching products, comparing online stores,
             understanding offers, and making better-informed shopping decisions.
@@ -120,7 +112,8 @@ export default function BlogIndexPage() {
             )}
           </nav>
         </div>
-      </main>
+      </main><SiteFooter/></>
     </>
   );
 }
+

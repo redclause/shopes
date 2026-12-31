@@ -1,11 +1,12 @@
 "use client";
+import { SiteHeader, SiteFooter } from "../../components/SiteChrome";
 
 import { LinkReport } from "../../components/Reports";
 
 import { useEffect, useMemo, useState } from "react";
 import type { FormEvent } from "react";
-import Link from "next/link";
-import { ArrowLeft, ArrowRight, Check, Clipboard, Download, ExternalLink, Link2, ShieldCheck, Sparkles } from "lucide-react";
+
+import { ArrowRight, Check, Clipboard, Download, ExternalLink, Link2, ShieldCheck, Sparkles } from "lucide-react";
 import UserMenu from "../../components/UserMenu";
 import styles from "./page.module.css";
 import { backlinkSiteCatalog, backlinkSiteCategories } from "./site-catalog";
@@ -246,19 +247,8 @@ export default function BacklinkMakerClient({ userName, userEmail, userImage, si
   }
 
   return (
-    <main className={styles.shell}>
-      <header className={styles.header}>
-        <Link href="/" className={styles.brand} aria-label="Shopes home"><span className={styles.brandMark}><Link2 size={18} /></span><span>shopes<span>.</span></span></Link>
-        <div className={styles.headerRight}><span className={styles.freeBadge}>SEO TOOL</span><UserMenu name={userName} email={userEmail} image={userImage} signOutAction={signOutAction} /></div>
-      </header>
-      <div className={styles.container}>
-        <Link className={styles.back} href="/dashboard"><ArrowLeft size={15} /> Back to dashboard</Link>
-        <section className={styles.intro}>
-          <div className={styles.eyebrow}><Sparkles size={14} /> OFF-PAGE SEO WORKSPACE</div>
-          <h1>Backlink <span>Checker &amp; Maker</span></h1>
-          <p>Create ready-to-publish link snippets for any URL — a homepage, product page, blog post, or individual resource. Choose a format, copy it, and place it only where you have permission to add links.</p>
-        </section>
-        <LinkReport />
+    <><SiteHeader active="/backlink-maker" menu={<UserMenu name={userName} email={userEmail} image={userImage} signOutAction={signOutAction} />}/><main className="work"><h1>Backlinks</h1>
+<div className={styles.container}><LinkReport />
         <form className={styles.formCard} onSubmit={handleGenerate}>
           <div className={styles.cardHeading}><span className={styles.iconTile}><Link2 size={19} /></span><div><h2>Build your backlink snippet</h2><p>Start with the exact page you want people to discover.</p></div></div>
           <label className={styles.field}>
@@ -296,9 +286,9 @@ export default function BacklinkMakerClient({ userName, userEmail, userImage, si
         {generatedUrl && (
           <section className={styles.results} aria-labelledby="submission-queue-title">
             <div className={styles.eyebrow}><Clipboard size={14} /> MULTI-DESTINATION WORKFLOW</div>
-            <h2 id="submission-queue-title" style={{ margin: "9px 0 7px", fontSize: 23 }}>Submission queue</h2>
-            <p style={{ color: "#aabac8", fontSize: 13, lineHeight: 1.7, marginTop: 0 }}>
-              Queue search-engine discovery workflows and relevant directory or community destinations for <strong style={{ color: "#eff6fa" }}>{generatedUrl}</strong>.
+            <h2 id="submission-queue-title" style={{ margin: "9px 0 7px", fontSize: 17 }}>Submission queue</h2>
+            <p style={{ color: "#526981", fontSize: 13, lineHeight: 1.7, marginTop: 0 }}>
+              Queue search-engine discovery workflows and relevant directory or community destinations for <strong style={{ color: "#18314c" }}>{generatedUrl}</strong>.
               Shopes opens official workflows for you; it does not submit third-party forms, bypass sign-in or CAPTCHA, or guarantee indexing or publication.
             </p>
             <div className={styles.snippetList}>
@@ -314,13 +304,13 @@ export default function BacklinkMakerClient({ userName, userEmail, userImage, si
                     {submissionQueueDestinations.filter((destination) => destination.kind === kind).map((destination) => {
                       const alreadyQueued = submissionRecords.some((record) => record.siteId === `queue-${destination.id}` && record.targetUrl === generatedUrl && record.status !== "rejected");
                       return (
-                        <label key={destination.id} style={{ display: "flex", alignItems: "flex-start", gap: 10, padding: 12, border: "1px solid #2b3b49", borderRadius: 10, background: "#101923", cursor: alreadyQueued ? "not-allowed" : "pointer", opacity: alreadyQueued ? 0.65 : 1 }}>
-                          <input type="checkbox" checked={selectedQueueDestinations.includes(destination.id)} disabled={alreadyQueued} onChange={(event) => setSelectedQueueDestinations((current) => event.target.checked ? [...current, destination.id] : current.filter((id) => id !== destination.id))} style={{ marginTop: 3, accentColor: "#49ddf5" }} />
+                        <label key={destination.id} style={{ display: "flex", alignItems: "flex-start", gap: 10, padding: 12, border: "1px solid #d7dfe7", borderRadius: 4, background: "#ffffff", cursor: alreadyQueued ? "not-allowed" : "pointer", opacity: alreadyQueued ? 0.65 : 1 }}>
+                          <input type="checkbox" checked={selectedQueueDestinations.includes(destination.id)} disabled={alreadyQueued} onChange={(event) => setSelectedQueueDestinations((current) => event.target.checked ? [...current, destination.id] : current.filter((id) => id !== destination.id))} style={{ marginTop: 3, accentColor: "#1769af" }} />
                           <span style={{ display: "grid", gap: 4, minWidth: 0 }}>
-                            <strong style={{ color: "#eff6fa", fontSize: 13 }}>{destination.name}{alreadyQueued ? " · already queued" : ""}</strong>
-                            <span style={{ color: "#a9bac8", fontSize: 12 }}>{destination.method}</span>
-                            <span style={{ color: "#93a7b7", fontSize: 12, lineHeight: 1.6 }}>{destination.guidance}</span>
-                            <span style={{ color: "#e6c77e", fontSize: 11, lineHeight: 1.5 }}>Requirements: {destination.requirements}</span>
+                            <strong style={{ color: "#18314c", fontSize: 13 }}>{destination.name}{alreadyQueued ? " · already queued" : ""}</strong>
+                            <span style={{ color: "#526981", fontSize: 12 }}>{destination.method}</span>
+                            <span style={{ color: "#526981", fontSize: 12, lineHeight: 1.6 }}>{destination.guidance}</span>
+                            <span style={{ color: "#915118", fontSize: 11, lineHeight: 1.5 }}>Requirements: {destination.requirements}</span>
                             <a href={destination.url} target="_blank" rel="noopener noreferrer" className={styles.export} style={{ width: "fit-content", marginTop: 4 }} onClick={(event) => event.stopPropagation()}>Review official workflow <ExternalLink size={12} /></a>
                           </span>
                         </label>
@@ -332,7 +322,7 @@ export default function BacklinkMakerClient({ userName, userEmail, userImage, si
             </div>
             <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center", marginTop: 16 }}>
               <button className={styles.primary} type="button" onClick={addSelectedDestinationsToQueue} disabled={selectedQueueDestinations.length === 0}><Clipboard size={15} /> Add {selectedQueueDestinations.length || ""} selected to queue</button>
-              <span style={{ color: "#9fb0bf", fontSize: 12 }}>Queue and history are stored in this browser, not on the Shopes server.</span>
+              <span style={{ color: "#526981", fontSize: 12 }}>Queue and history are stored in this browser, not on the Shopes server.</span>
             </div>
             {queuedRecords.length > 0 && (
               <div style={{ marginTop: 22 }}>
@@ -365,8 +355,8 @@ export default function BacklinkMakerClient({ userName, userEmail, userImage, si
         {generatedUrl && (
           <section className={styles.results} aria-labelledby="opportunities-title">
             <div className={styles.eyebrow}><Sparkles size={14} /> DISCOVERY WORKSPACE</div>
-            <h2 id="opportunities-title" style={{ margin: "9px 0 7px", fontSize: 23 }}>Find backlink opportunities</h2>
-            <p style={{ color: "#aabac8", fontSize: 13, lineHeight: 1.7, marginTop: 0 }}>Shopes prepares focused searches using your page and topic. Open a search, review each website, and only submit where the site explicitly permits relevant links. Search results are not confirmed opportunities until you review them.</p>
+            <h2 id="opportunities-title" style={{ margin: "9px 0 7px", fontSize: 17 }}>Find backlink opportunities</h2>
+            <p style={{ color: "#526981", fontSize: 13, lineHeight: 1.7, marginTop: 0 }}>Shopes prepares focused searches using your page and topic. Open a search, review each website, and only submit where the site explicitly permits relevant links. Search results are not confirmed opportunities until you review them.</p>
             <label className={styles.field}><span>Topic or niche <small>(optional, improves searches)</small></span><input value={topic} onChange={(event) => setTopic(event.target.value)} placeholder="e.g. sustainable home products" maxLength={120} /></label>
             <div className={styles.snippetList}>
               {opportunitySearches.map((item) => <article className={styles.snippet} key={item.title}>
@@ -376,12 +366,12 @@ export default function BacklinkMakerClient({ userName, userEmail, userImage, si
             <section aria-labelledby="site-catalog-title" style={{ marginTop: 24 }}>
               <div className={styles.cardHeading}><span className={styles.iconTile}><Link2 size={19} /></span><div><h2 id="site-catalog-title">Website opportunity catalog</h2><p>{backlinkSiteCatalog.length.toLocaleString()} website candidates. {backlinkSiteCatalog.filter((site) => Boolean(site.submissionUrl)).length.toLocaleString()} entries currently have an explicit submission URL configured; this is not the same as a verified or approved submission endpoint. Most candidates require a manual review of their current rules.</p></div></div>
               <label className={styles.field}><span>Search catalog</span><input value={catalogSearch} onChange={(event) => { setCatalogSearch(event.target.value); setCatalogPage(1); }} placeholder="Search site name, domain, category or submission method" /></label>
-              <label className={styles.field}><span>Category</span><select value={catalogCategory} onChange={(event) => { setCatalogCategory(event.target.value); setCatalogPage(1); }} style={{ width: "100%", minHeight: 46, padding: "10px 12px", border: "1px solid #334352", borderRadius: 10, background: "#0b1118", color: "#f3f8fc", font: "inherit", fontSize: 14 }}>
+              <label className={styles.field}><span>Category</span><select value={catalogCategory} onChange={(event) => { setCatalogCategory(event.target.value); setCatalogPage(1); }} style={{ width: "100%", minHeight: 46, padding: "10px 12px", border: "1px solid #c8d4e0", borderRadius: 4, background: "#f5f8fc", color: "#18314c", font: "inherit", fontSize: 14 }}>
                 {backlinkSiteCategories.map((category) => <option key={category} value={category}>{category}</option>)}
               </select></label>
               <div className={styles.snippetList}>
                 {visibleCatalog.map((site) => <article className={styles.snippet} key={site.id}>
-                  <div className={styles.snippetHead}><div><h3>{site.name} <span style={{ color: "#8da2b3", fontWeight: 500 }}>· {site.category}</span></h3><p>{site.domain} · {site.submissionMethod}</p><p>{site.notes}</p><p style={{ color: "#f0c879", marginTop: 6 }}>Policy status: needs manual review</p>{site.sourceUrl && <p style={{ marginTop: 6 }}><a href={site.sourceUrl} target="_blank" rel="noopener noreferrer">Source list <ExternalLink size={12} /></a></p>}</div><a className={styles.export} href={site.url} target="_blank" rel="noopener noreferrer">Review site <ExternalLink size={13} /></a></div>
+                  <div className={styles.snippetHead}><div><h3>{site.name} <span style={{ color: "#526981", fontWeight: 500 }}>· {site.category}</span></h3><p>{site.domain} · {site.submissionMethod}</p><p>{site.notes}</p><p style={{ color: "#915118", marginTop: 6 }}>Policy status: needs manual review</p>{site.sourceUrl && <p style={{ marginTop: 6 }}><a href={site.sourceUrl} target="_blank" rel="noopener noreferrer">Source list <ExternalLink size={12} /></a></p>}</div><a className={styles.export} href={site.url} target="_blank" rel="noopener noreferrer">Review site <ExternalLink size={13} /></a></div>
                   <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 10 }}>
                     {site.submissionUrl && <a className={styles.export} href={site.submissionUrl} target="_blank" rel="noopener noreferrer">Open submission page <ExternalLink size={13} /></a>}
                     <button type="button" className={styles.export} onClick={() => { setSelectedSiteId(site.id); setSelectedSubmissionUrl(site.submissionUrl || ""); setSubmissionNote(site.notes); }}>{selectedSiteId === site.id ? "Selected for tracker" : "Prepare manual workflow"}</button>
@@ -391,8 +381,8 @@ export default function BacklinkMakerClient({ userName, userEmail, userImage, si
                     <ShieldCheck size={18} />
                     <div style={{ minWidth: 0, flex: 1 }}>
                       <p><strong>{policyResults[site.id].status === "needs-human-review" ? "Policy evidence found — manual review required" : "Policy check result"}</strong><br />{policyResults[site.id].message}</p>
-                      {policyResults[site.id]?.submissionCandidates?.length ? <div style={{ marginTop: 10, paddingTop: 10, borderTop: "1px solid #334352" }}><p><strong>Potential submission links discovered on the homepage</strong> · These are link candidates, not verified submission endpoints or permission to publish.</p>{policyResults[site.id]?.submissionCandidates?.map((candidate) => <div key={candidate.url} style={{ display: "flex", gap: 8, alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", marginTop: 8 }}><a href={candidate.url} target="_blank" rel="noopener noreferrer" className={styles.export}>{candidate.label || candidate.url} <ExternalLink size={13} /></a><button type="button" className={styles.export} onClick={() => { setSelectedSiteId(site.id); setSelectedSubmissionUrl(candidate.url); setSubmissionNote(site.notes); }}>Use this destination</button></div>)}</div> : <p style={{ marginTop: 10 }}>No likely same-site submission links were discovered on the homepage. You can still review the official site manually.</p>}
-                      {policyResults[site.id].evidence?.map((item) => <div key={item.path} style={{ marginTop: 10, paddingTop: 10, borderTop: "1px solid #334352" }}>
+                      {policyResults[site.id]?.submissionCandidates?.length ? <div style={{ marginTop: 10, paddingTop: 10, borderTop: "1px solid #c8d4e0" }}><p><strong>Potential submission links discovered on the homepage</strong> · These are link candidates, not verified submission endpoints or permission to publish.</p>{policyResults[site.id]?.submissionCandidates?.map((candidate) => <div key={candidate.url} style={{ display: "flex", gap: 8, alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", marginTop: 8 }}><a href={candidate.url} target="_blank" rel="noopener noreferrer" className={styles.export}>{candidate.label || candidate.url} <ExternalLink size={13} /></a><button type="button" className={styles.export} onClick={() => { setSelectedSiteId(site.id); setSelectedSubmissionUrl(candidate.url); setSubmissionNote(site.notes); }}>Use this destination</button></div>)}</div> : <p style={{ marginTop: 10 }}>No likely same-site submission links were discovered on the homepage. You can still review the official site manually.</p>}
+                      {policyResults[site.id].evidence?.map((item) => <div key={item.path} style={{ marginTop: 10, paddingTop: 10, borderTop: "1px solid #c8d4e0" }}>
                         <p><strong>{item.path}</strong> · HTTP {item.httpStatus}{item.matchedKeywords?.length ? ` · Terms: ${item.matchedKeywords.join(", ")}` : ""}</p>
                         {item.summary?.directives?.length ? <p>robots.txt directives: {item.summary?.directives?.join("; ")}</p> : null}
                         {item.excerpt && <p style={{ overflowWrap: "anywhere" }}>{item.excerpt.slice(0, 420)}{item.excerpt.length > 420 ? "…" : ""}</p>}
@@ -402,13 +392,13 @@ export default function BacklinkMakerClient({ userName, userEmail, userImage, si
                     </div>
                   </div>}
                 </article>)}
-                {filteredCatalog.length === 0 && <p style={{ color: "#aabac8", fontSize: 13 }}>No catalog entries match this search.</p>}
+                {filteredCatalog.length === 0 && <p style={{ color: "#526981", fontSize: 13 }}>No catalog entries match this search.</p>}
               </div>
               {filteredCatalog.length > 0 && <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, flexWrap: "wrap", margin: "14px 0" }}>
-                <p style={{ color: "#aabac8", fontSize: 13, margin: 0 }}>Showing {(catalogPage - 1) * catalogPageSize + 1}–{Math.min(catalogPage * catalogPageSize, filteredCatalog.length)} of {filteredCatalog.length.toLocaleString()} candidates</p>
+                <p style={{ color: "#526981", fontSize: 13, margin: 0 }}>Showing {(catalogPage - 1) * catalogPageSize + 1}–{Math.min(catalogPage * catalogPageSize, filteredCatalog.length)} of {filteredCatalog.length.toLocaleString()} candidates</p>
                 <div style={{ display: "flex", gap: 8 }}>
                   <button type="button" className={styles.export} disabled={catalogPage <= 1} onClick={() => setCatalogPage((page) => Math.max(1, page - 1))}>Previous</button>
-                  <span style={{ color: "#aabac8", fontSize: 13, alignSelf: "center" }}>Page {catalogPage} / {catalogPageCount}</span>
+                  <span style={{ color: "#526981", fontSize: 13, alignSelf: "center" }}>Page {catalogPage} / {catalogPageCount}</span>
                   <button type="button" className={styles.export} disabled={catalogPage >= catalogPageCount} onClick={() => setCatalogPage((page) => Math.min(catalogPageCount, page + 1))}>Next</button>
                 </div>
               </div>}
@@ -422,8 +412,8 @@ export default function BacklinkMakerClient({ userName, userEmail, userImage, si
             </form>
             <form onSubmit={addSubmissionRecord} style={{ marginTop: 22 }}>
               <div className={styles.cardHeading}><span className={styles.iconTile}><Clipboard size={19} /></span><div><h2>Submission tracker</h2><p>Choose a catalog site first. This prepares a user-assisted workflow; it does not submit anything automatically.</p></div></div>
-              <p style={{ color: "#aabac8", fontSize: 13, lineHeight: 1.7 }}>Selected site: <strong style={{ color: "#f3f8fc" }}>{backlinkSiteCatalog.find((site) => site.id === selectedSiteId)?.name || "None — choose Prepare manual workflow in the catalog"}</strong></p>
-              {selectedSiteId && (() => { const site = backlinkSiteCatalog.find((item) => item.id === selectedSiteId); return site ? <p style={{ marginTop: 0, fontSize: 13, lineHeight: 1.7 }}><a href={selectedSubmissionUrl || site.submissionUrl || site.url} target="_blank" rel="noopener noreferrer" className={styles.export}>{selectedSubmissionUrl || site.submissionUrl ? "Open discovered submission candidate" : "Open official site to find its submission process"} <ExternalLink size={13} /></a> <span style={{ color: "#aabac8" }}>No automated submission is performed.</span></p> : null; })()}
+              <p style={{ color: "#526981", fontSize: 13, lineHeight: 1.7 }}>Selected site: <strong style={{ color: "#18314c" }}>{backlinkSiteCatalog.find((site) => site.id === selectedSiteId)?.name || "None — choose Prepare manual workflow in the catalog"}</strong></p>
+              {selectedSiteId && (() => { const site = backlinkSiteCatalog.find((item) => item.id === selectedSiteId); return site ? <p style={{ marginTop: 0, fontSize: 13, lineHeight: 1.7 }}><a href={selectedSubmissionUrl || site.submissionUrl || site.url} target="_blank" rel="noopener noreferrer" className={styles.export}>{selectedSubmissionUrl || site.submissionUrl ? "Open discovered submission candidate" : "Open official site to find its submission process"} <ExternalLink size={13} /></a> <span style={{ color: "#526981" }}>No automated submission is performed.</span></p> : null; })()}
               {selectedSiteId && (() => { const workflow = getManualWorkflow(selectedSiteId); return workflow ? <div className={styles.notice} style={{ marginTop: 12, alignItems: "flex-start" }}><Clipboard size={18} /><div><p><strong>{workflow.label}</strong></p><p>{workflow.caution}</p><p><strong>Prepare these details:</strong> {workflow.requirements.join(" · ")}</p><ol style={{ paddingLeft: 20, margin: "8px 0" }}>{workflow.steps.map((step) => <li key={step} style={{ marginBottom: 5 }}>{step}</li>)}</ol><p><a href={workflow.destination} target="_blank" rel="noopener noreferrer">Open official submission page <ExternalLink size={12} /></a></p></div></div> : null; })()}
               <label className={styles.field}><span>Submission note <small>(optional)</small></span><textarea value={submissionNote} onChange={(event) => setSubmissionNote(event.target.value)} rows={2} maxLength={300} placeholder="e.g. Resource directory form; submission requires editor approval." /></label>
               <label className={styles.checkRow}><input type="checkbox" checked={publisherPermission} onChange={(event) => setPublisherPermission(event.target.checked)} /><span><strong>I reviewed this site and its rules permit this submission.</strong><small>Adding a record does not submit the form. “I submitted this manually” records your own report only. Do not submit unsolicited links or bypass CAPTCHA, login, or anti-spam controls.</small></span></label>
@@ -449,11 +439,12 @@ export default function BacklinkMakerClient({ userName, userEmail, userImage, si
               </div>
               <div className={styles.notice} style={{ marginTop: 12 }}><ShieldCheck size={18} /><p>Submission status and verification status are tracked separately. “I submitted this manually” is only your report, not proof of acceptance. A record is marked independently verified only when the checker finds the target link in fetched HTML; a successful verification does not rewrite the submission outcome.</p></div>
             </div>}
-            {verifyResult && <div className={styles.notice} role="status" style={{ marginTop: 16, borderColor: verifyResult.status === "found" ? "#2c7569" : "#6c5960" }}><ShieldCheck size={18} /><div><p><strong>{verifyResult.status === "found" ? "Link found in fetched HTML" : verifyResult.status === "not-found" ? "Link not found" : verifyResult.status === "redirect" ? "Page redirected" : "Could not verify"}</strong><br />{verifyResult.message}{verifyResult.httpStatus ? ` (HTTP ${verifyResult.httpStatus})` : ""}{verifyResult.checkedAt ? ` Checked at ${new Date(verifyResult.checkedAt).toLocaleString()}.` : ""}{verifyResult.note ? ` ${verifyResult.note}` : ""}</p>{verifyResult.redirectUrl && <p><a href={verifyResult.redirectUrl} target="_blank" rel="noopener noreferrer">Review redirect destination: {verifyResult.redirectUrl} <ExternalLink size={12} /></a></p>}{verifyResult.evidence && <div style={{ marginTop: 10 }}><p><strong>Anchor text:</strong> {verifyResult.evidence.anchorText || "(empty anchor)"}</p><p><strong>Matched href:</strong> {verifyResult.evidence.href}</p><p><strong>Resolved URL:</strong> {verifyResult.evidence.resolvedUrl}</p><p><strong>rel:</strong> {verifyResult.evidence.rel.join(" ") || "none"} · <strong>nofollow/sponsored/ugc:</strong> {verifyResult.evidence.isNofollow ? "yes" : "not detected"}</p>{verifyResult.canonicalUrl && <p><strong>Canonical URL:</strong> {verifyResult.canonicalUrl}</p>}</div>}</div></div>}
+            {verifyResult && <div className={styles.notice} role="status" style={{ marginTop: 16, borderColor: verifyResult.status === "found" ? "#526981" : "#526981" }}><ShieldCheck size={18} /><div><p><strong>{verifyResult.status === "found" ? "Link found in fetched HTML" : verifyResult.status === "not-found" ? "Link not found" : verifyResult.status === "redirect" ? "Page redirected" : "Could not verify"}</strong><br />{verifyResult.message}{verifyResult.httpStatus ? ` (HTTP ${verifyResult.httpStatus})` : ""}{verifyResult.checkedAt ? ` Checked at ${new Date(verifyResult.checkedAt).toLocaleString()}.` : ""}{verifyResult.note ? ` ${verifyResult.note}` : ""}</p>{verifyResult.redirectUrl && <p><a href={verifyResult.redirectUrl} target="_blank" rel="noopener noreferrer">Review redirect destination: {verifyResult.redirectUrl} <ExternalLink size={12} /></a></p>}{verifyResult.evidence && <div style={{ marginTop: 10 }}><p><strong>Anchor text:</strong> {verifyResult.evidence.anchorText || "(empty anchor)"}</p><p><strong>Matched href:</strong> {verifyResult.evidence.href}</p><p><strong>Resolved URL:</strong> {verifyResult.evidence.resolvedUrl}</p><p><strong>rel:</strong> {verifyResult.evidence.rel.join(" ") || "none"} · <strong>nofollow/sponsored/ugc:</strong> {verifyResult.evidence.isNofollow ? "yes" : "not detected"}</p>{verifyResult.canonicalUrl && <p><strong>Canonical URL:</strong> {verifyResult.canonicalUrl}</p>}</div>}</div></div>}
           </section>
         )}
-        <footer className={styles.footer}><span>Shopes Backlink Maker · Build useful links. Avoid spam.</span><nav aria-label="Legal"><Link href="/privacy">Privacy</Link><Link href="/terms">Terms</Link></nav></footer>
+        
       </div>
-    </main>
+    </main><SiteFooter/></>
   );
 }
+

@@ -1,6 +1,6 @@
 "use client";
 import { useState, useEffect, type ReactNode } from "react";
-import ShopesBrand from "../../components/ShopesBrand";
+import { SiteHeader, SiteFooter } from "../../components/SiteChrome";
 import s from "./page.module.css";
 
 export default function Workspace({
@@ -49,21 +49,7 @@ export default function Workspace({
   ];
   return (
     <main className={s.shell}>
-      <header className={s.bar}>
-        <div className={s.row}>
-          <ShopesBrand />
-          <nav aria-label="Tools">
-            <a href="#overview" aria-current="page">
-              Dashboard
-            </a>
-            <a href="/audit">Site Audit</a>
-            <a href="/keyword-research">{keywords}</a>
-            <a href="/product-intelligence">Product Intelligence</a>
-            <a href="/backlink-maker">Backlinks</a>
-          </nav>
-          <div className={s.user}>{menu}</div>
-        </div>
-      </header>
+      <SiteHeader active="/dashboard" menu={menu} keywords={keywords} />
       <div className={s.sub}>
         <nav className={s.row} aria-label="Workspace">
           {tabs.map(([key, label]) => (
@@ -94,12 +80,8 @@ export default function Workspace({
           {search}
         </div>
         <div hidden={view !== "meta"}>{meta}</div>
-        <footer className={s.footer}>
-          <a href="/blog">Blog</a>
-          <a href="/privacy">Privacy</a>
-          <a href="/terms">Terms</a>
-        </footer>
       </div>
+      <SiteFooter />
     </main>
   );
 }
