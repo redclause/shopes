@@ -1,12 +1,6 @@
 "use client";
 import { useState, useMemo, useEffect, useRef } from "react";
-import {
-  Download,
-  ScanLine,
-  ArrowRight,
-  RotateCw,
-  CheckCircle2,
-} from "lucide-react";
+import { Download, ArrowRight, RotateCw, CheckCircle2 } from "lucide-react";
 import {
   catalogTasks,
   scanPages,
@@ -17,7 +11,7 @@ import {
 } from "../lib/scan-report";
 
 import { storefront } from "../lib/storefront";
-import ScanArt from "./ScanArt";
+
 import s from "./StoreScan.module.css";
 
 const modes = ["Website", "Facebook", "Amazon", "TikTok Shop"];
@@ -201,16 +195,8 @@ export default function StoreScan({
     setTimeout(() => URL.revokeObjectURL(link.href), 1000);
   }
   return (
-    <section className={s.panel} id="audits" aria-labelledby="scan-heading">
+    <section className={s.panel} id="audits" aria-label="Store scanner">
       <div className={s.hero}>
-        <div className={s.art}>
-          <ScanArt />
-        </div>
-        <div className={s.eyebrow}>
-          <ScanLine size={17} /> Store scanner
-        </div>
-        <h2 id="scan-heading">What needs fixing?</h2>
-        <p>Scan your storefront or catalog for issues, ranked by priority.</p>
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -225,6 +211,10 @@ export default function StoreScan({
                 disabled={!!status}
                 aria-pressed={mode === m}
                 onClick={() => {
+                  if (m === "Facebook" && metaEnabled) {
+                    location.hash = "meta";
+                    return;
+                  }
                   if (mode !== m) {
                     choose(m);
                     warn("");
@@ -238,22 +228,7 @@ export default function StoreScan({
           </div>
           {facebook ? (
             <div className={s.social}>
-              {metaEnabled ? (
-                <>
-                  <a href="#meta">
-                    Open Meta catalog <ArrowRight size={16} />
-                  </a>
-                  <p>
-                    Connect Facebook or choose a shared Facebook and Instagram
-                    catalog.
-                  </p>
-                </>
-              ) : (
-                <p>
-                  Facebook catalog connections are currently unavailable. You
-                  can still scan a public store website.
-                </p>
-              )}
+              <p>Facebook catalog connections are unavailable.</p>
             </div>
           ) : (
             <>
@@ -301,14 +276,10 @@ export default function StoreScan({
                     disabled={!!status}
                     onChange={(e) => check(e.target.checked)}
                   />{" "}
-                  Include up to 4 product pages and any detected Shopify or
-                  WooCommerce catalog
+                  Include up to 4 product pages and detected catalogs
                 </label>
               ) : (
-                <p>
-                  Public page only. Seller account connection is unavailable.
-                  Sign-in or verification may block this scan.
-                </p>
+                <p>Public page only</p>
               )}
             </>
           )}

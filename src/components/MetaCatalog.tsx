@@ -3,7 +3,10 @@ import { useEffect, useState, useMemo } from "react";
 import type { Choice } from "../lib/meta-catalog";
 import type { Listing } from "../lib/channel-listings";
 import { reportCsv, reportRows } from "../lib/meta-report";
-import s from "./Reports.module.css";
+import { signIn } from "next-auth/react";
+import { Download, Search, Infinity as MetaIcon } from "lucide-react";
+import s from "./MetaCatalog.module.css";
+class Expired extends Error {}
 
 async function call(
   action = "",
@@ -22,6 +25,7 @@ async function call(
     },
   });
   const data = await res.json();
+  if (res.status === 401) throw new Expired();
   if (!res.ok) throw Error(data.message || "Cannot reach Meta. Try again.");
   return data;
 }
@@ -41,15 +45,11 @@ export default function MetaCatalog() {
     [offset, page] = useState(0);
   const [manual, setManual] = useState("");
   const [denied, setDenied] = useState(false);
-  const [expanded, setExpanded] = useState(false);
-  useEffect(() => {
-    function openCatalog() {
-      if (location.hash === "#meta") setExpanded(true);
-    }
-    openCatalog();
-    window.addEventListener("hashchange", openCatalog);
-    return () => window.removeEventListener("hashchange", openCatalog);
-  }, []);
+  const [lookup, setLookup] = useState(false);
+  const [order, sort] = useState(0);
+  async function login() {
+    await signIn("facebook", { redirectTo: "/dashboard#meta" });
+  }
   const [query, search] = useState("");
   const [filter, show] = useState("all");
   useEffect(() => {
@@ -61,14 +61,12 @@ export default function MetaCatalog() {
       setSigned(status.signedIn);
       setConnected(status.connected);
       const result = new URLSearchParams(location.search).get("meta");
-      if (["connected", "failed", "cancelled"].includes(result || ""))
-        setExpanded(true);
       if (result === "failed" || result === "cancelled")
         setNote("Connection was not completed. Try again when ready.");
       if (status.connected) {
         const data = await call("discover", "", "", signal);
         if (signal.aborted) return;
-        setBusinesses(data.choices);
+        setBusinesses(data.choices || []);
         if (data.denied) {
           setDenied(true);
           if (result === "connected")
@@ -78,33 +76,32 @@ export default function MetaCatalog() {
           return;
         }
         if (data.match) {
-          setExpanded(true);
           setBusiness(data.match.id);
           setCatalogs(data.match.catalogs);
           if (data.match.catalogs.length === 1)
             setCatalog(data.match.catalogs[0].id);
         }
-        if (data.partial)
-          setNote(
-            "Meta could not list all catalogs. You can still check a catalog ID from Commerce Manager.",
-          );
-        else if (!data.match)
-          setNote(
-            "No catalogs found. You can connect one later or check a catalog ID.",
-          );
+        if (data.partial && data.match)
+          setNote("Some catalogs could not be listed.");
       }
     }
     load()
-      .catch(() => {
-        if (!signal.aborted)
-          setNote(
-            "Catalog discovery is unavailable. You can still use your workspace or check a catalog ID.",
-          );
+      .catch((err) => {
+        if (signal.aborted) return;
+        if (err instanceof Expired) setConnected(false);
+        else setNote("Could not load catalog details.");
       })
       .finally(() => {
         if (!signal.aborted) setBusy(false);
       });
-    return () => controller.abort();
+    function restore(event: PageTransitionEvent) {
+      if (event.persisted) window.location.reload();
+    }
+    window.addEventListener("pageshow", restore);
+    return () => {
+      controller.abort();
+      window.removeEventListener("pageshow", restore);
+    };
   }, []);
   async function run(action: string, id = business) {
     setBusy(true);
@@ -112,6 +109,7 @@ export default function MetaCatalog() {
     setItems(null);
     page(0);
     try {
+      if (action === "connect" && !signed) return await login();
       const data = await call(
         action,
         id,
@@ -121,7 +119,7 @@ export default function MetaCatalog() {
         setCatalogs([data]);
         setBusiness("");
         setCatalog(data.id);
-        setNote("Catalog found. Check the name before scanning.");
+        setLookup(false);
         return;
       }
       if (action === "connect") {
@@ -129,6 +127,7 @@ export default function MetaCatalog() {
         return;
       }
       if (action === "disconnect") {
+        setLookup(false);
         setConnected(false);
         setDenied(false);
         setManual("");
@@ -136,9 +135,7 @@ export default function MetaCatalog() {
         setBusiness("");
         setCatalogs([]);
         setCatalog("");
-        setNote(
-          "Disconnected on this device. Manage permissions in Meta Business Integrations.",
-        );
+
         return;
       }
       if (action === "catalogs") {
@@ -154,14 +151,36 @@ export default function MetaCatalog() {
         setItems(data.rows);
       }
     } catch (e) {
-      setNote(message(e));
+      if (e instanceof Expired) {
+        setConnected(false);
+        if (action === "connect")
+          await login().catch(() => setNote("Connection failed."));
+      } else setNote(message(e));
     } finally {
       setBusy(false);
     }
   }
-  const { visible, available, sold, flagged } = useMemo(
+  const {
+    visible: matches,
+    available,
+    sold,
+    flagged,
+  } = useMemo(
     () => reportRows(items || [], query, filter),
     [items, query, filter],
+  );
+  const visible = useMemo(
+    () =>
+      order
+        ? [...matches].sort(
+            (a, b) =>
+              order *
+              a.row.title.localeCompare(b.row.title, undefined, {
+                numeric: true,
+              }),
+          )
+        : matches,
+    [matches, order],
   );
   function download() {
     const href = URL.createObjectURL(
@@ -173,232 +192,247 @@ export default function MetaCatalog() {
     link.click();
     setTimeout(() => URL.revokeObjectURL(href), 1000);
   }
+  const ready = connected && !denied;
+  const manualMode = lookup || !catalogs.length;
   return (
-    <section className={s.panel} id="meta" aria-busy={busy}>
-      <details
-        open={expanded}
-        onToggle={(e) => setExpanded(e.currentTarget.open)}
-      >
-        <summary>
-          Facebook &amp; Instagram ·{" "}
-          {catalogs.length ? "Review catalogs" : "Connect a catalog (optional)"}
-        </summary>
-        <p>
-          Read products from a shared Meta catalog. This scan cannot confirm
-          whether an item is published on either platform or on Marketplace.
-        </p>
-        {(!connected || denied) && signed && (
-          <p>
-            Connect only if you manage a Meta catalog. Facebook will ask for
-            catalog management permission. Shopes only reads product data.
-          </p>
-        )}
-        {!signed ? (
-          <a href="/login?callbackUrl=%2Fdashboard">
-            Sign in again to connect Meta
-          </a>
-        ) : (
-          <>
-            <div className={s.tools}>
-              <button disabled={busy} onClick={() => run("connect")}>
-                {connected && !denied
-                  ? "Reconnect Facebook"
-                  : "Connect a catalog"}
-              </button>
-              {connected && !denied && (
-                <button disabled={busy} onClick={() => run("disconnect")}>
-                  Disconnect Meta
-                </button>
-              )}
-            </div>
-            {connected && !denied && (
-              <div className={s.tools}>
-                {businesses.length > 0 && (
-                  <label>
-                    Business
-                    <select
-                      disabled={busy}
-                      value={business}
-                      onChange={(e) => {
-                        const id = e.target.value;
-                        setBusiness(id);
-                        setCatalog("");
-                        setCatalogs([]);
-                        setItems(null);
-                        setNote("");
-                        if (id) void run("catalogs", id);
-                      }}
-                    >
-                      <option value="">Choose a business</option>
-                      {businesses.map((b) => (
-                        <option key={b.id} value={b.id}>
-                          {b.name} · {b.id}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                )}
-                {catalogs.length > 0 && (
-                  <>
-                    <label>
-                      Catalog
-                      <select
-                        disabled={busy || !catalogs.length}
-                        value={catalog}
-                        onChange={(e) => {
-                          setCatalog(e.target.value);
-                          setItems(null);
-                        }}
-                      >
-                        <option value="">Choose a catalog</option>
-                        {catalogs.map((c) => (
-                          <option key={c.id} value={c.id}>
-                            {c.name} · {c.id}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                    <button
-                      disabled={busy || !catalog}
-                      onClick={() => run("scan")}
-                    >
-                      {items ? "Scan again" : "Connect & scan catalog"}
-                    </button>
-                  </>
-                )}
-              </div>
-            )}
-          </>
-        )}
-        {connected && !denied && (
-          <details>
-            <summary>Find a catalog by ID</summary>
-            <p>
-              In Commerce Manager, open your catalog and copy its numeric ID.
-              Only catalogs this Facebook account can read are available.
-            </p>
+    <section id="meta" aria-busy={busy} className={s.panel}>
+      <header className={s.line}>
+        <MetaIcon color="#1267de" size={26} />
+        <strong>Facebook &amp; Instagram</strong>
+        {ready && <span className={s.badge}>Connected</span>}
+        <div className={s.end}>
+          {connected && denied && (
+            <button disabled={busy} onClick={() => run("disconnect")}>
+              Disconnect
+            </button>
+          )}
+          {ready ? (
+            <button onClick={() => run("disconnect")} disabled={busy}>
+              Disconnect
+            </button>
+          ) : busy ? (
+            <span role="status">Checking…</span>
+          ) : (
+            <button className={s.connect} onClick={() => run("connect")}>
+              {denied ? "Grant access" : "Connect"}
+            </button>
+          )}
+        </div>
+      </header>
+      {ready && (!busy || catalogs.length > 0) && (
+        <div className={s.line}>
+          {businesses.length > 0 && (
+            <select
+              aria-label="Business"
+              disabled={busy}
+              value={business}
+              onChange={(e) => {
+                const id = e.target.value;
+                setBusiness(id);
+                setCatalog("");
+                setCatalogs([]);
+                setItems(null);
+                setLookup(false);
+                setNote("");
+                if (id) void run("catalogs", id);
+              }}
+            >
+              <option value="">Choose business</option>
+              {businesses.map((b) => (
+                <option key={b.id} value={b.id}>
+                  {b.name} · {b.id}
+                </option>
+              ))}
+            </select>
+          )}
+          {manualMode ? (
             <form
-              className={s.tools}
               onSubmit={(e) => {
                 e.preventDefault();
                 if (!busy && /^\d{1,32}$/.test(manual.trim()))
                   void run("lookup", "");
               }}
             >
-              <label>
-                Catalog ID
-                <input
-                  disabled={busy}
-                  inputMode="numeric"
-                  maxLength={32}
-                  value={manual}
-                  onChange={(e) => setManual(e.target.value)}
-                />
-              </label>
-              <button disabled={busy || !/^\d{1,32}$/.test(manual.trim())}>
-                Check access
+              <input
+                aria-label="Catalog ID"
+                placeholder="Catalog ID"
+                inputMode="numeric"
+                maxLength={32}
+                value={manual}
+                onChange={(e) => setManual(e.target.value)}
+                disabled={busy}
+              />
+              <button
+                className={s.primary}
+                disabled={busy || !/^\d{1,32}$/.test(manual.trim())}
+              >
+                Find catalog
               </button>
             </form>
-          </details>
-        )}
-        <p role="status">{busy ? "Loading…" : note}</p>
-        {items && (
-          <>
-            <p>
-              <strong>{items.length} products</strong> · {available} in stock ·{" "}
-              {sold} out of stock · {items.length - available - sold} other or
-              unknown · {flagged} with issues
-            </p>
-            {items.length > 0 && (
-              <div className={s.tools}>
-                <label>
-                  Search products
-                  <input
-                    type="search"
-                    placeholder="SKU or title"
-                    value={query}
-                    onChange={(e) => {
-                      search(e.target.value);
-                      page(0);
+          ) : (
+            <>
+              <select
+                aria-label="Catalog"
+                value={catalog}
+                disabled={busy}
+                onChange={(e) => {
+                  setCatalog(e.target.value);
+                  setItems(null);
+                  setNote("");
+                }}
+              >
+                <option value="">Choose catalog</option>
+                {catalogs.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name} · {c.id}
+                  </option>
+                ))}
+              </select>
+              <button
+                className={s.primary}
+                disabled={busy || !catalog}
+                onClick={() => run("scan")}
+              >
+                {items ? "Rescan" : "Scan catalog"}
+              </button>
+            </>
+          )}
+          {!!catalogs.length && (
+            <button disabled={busy} onClick={() => setLookup(!lookup)}>
+              {lookup ? "Cancel" : "Find by ID"}
+            </button>
+          )}
+        </div>
+      )}
+      {(note || (busy && connected)) && (
+        <div className={s.line} role="status">
+          {busy ? "Loading…" : note}
+        </div>
+      )}
+      {items && (
+        <>
+          <div className={s.metrics}>
+            {(
+              [
+                ["all", "Products", items.length],
+                ["in stock", "In stock", available],
+                ["out of stock", "Out of stock", sold],
+                ["issues", "Needs review", flagged],
+              ] as const
+            ).map(([key, label, count]) => (
+              <button
+                key={key}
+                aria-pressed={filter === key}
+                onClick={() => {
+                  show(key);
+                  page(0);
+                }}
+              >
+                {label}
+                <b>{count}</b>
+                <span>
+                  <i
+                    style={{
+                      width:
+                        (items.length ? (100 * count) / items.length : 0) + "%",
                     }}
                   />
-                </label>
-                <label>
-                  Show
-                  <select
-                    value={filter}
-                    onChange={(e) => {
-                      show(e.target.value);
-                      page(0);
-                    }}
-                  >
-                    <option value="all">All products</option>
-                    <option value="issues">Needs review</option>
-                    <option value="in stock">In stock</option>
-                    <option value="out of stock">Out of stock</option>
-                  </select>
-                </label>
-                <button onClick={download} disabled={!visible.length}>
-                  Export CSV ({visible.length})
-                </button>
-              </div>
-            )}
-            {!items.length ? (
-              <p>This catalog is empty.</p>
-            ) : !visible.length ? (
-              <p>No matching products.</p>
-            ) : null}
-            {visible.length > 0 && (
-              <div className={s.scroll}>
-                <table>
-                  <thead>
-                    <tr>
-                      {[
-                        "SKU / ID",
-                        "Product",
-                        "Price",
-                        "Availability",
-                        "Checks",
-                      ].map((h) => (
-                        <th key={h}>{h}</th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {visible
-                      .slice(offset, offset + 50)
-                      .map(({ row: r, warnings }) => (
-                        <tr key={r.sku}>
-                          <td>{r.sku}</td>
-                          <td>{r.title || "—"}</td>
-                          <td>{r.price || "—"}</td>
-                          <td>{r.availability || "—"}</td>
-                          <td>{warnings.join(", ") || "Complete"}</td>
-                        </tr>
-                      ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-            {visible.length > 50 && (
-              <div className={s.tools}>
-                <button disabled={!offset} onClick={() => page(offset - 50)}>
-                  Previous
-                </button>
-                <span>
-                  {offset + 1}–{Math.min(offset + 50, visible.length)}
                 </span>
-                <button
-                  disabled={offset + 50 >= visible.length}
-                  onClick={() => page(offset + 50)}
-                >
-                  Next
-                </button>
-              </div>
-            )}
-          </>
-        )}
-      </details>
+              </button>
+            ))}
+          </div>
+          <div className={s.line}>
+            <label>
+              <Search size={15} />
+              <input
+                type="search"
+                placeholder="Search product or SKU"
+                aria-label="Search products"
+                value={query}
+                onChange={(e) => {
+                  search(e.target.value);
+                  page(0);
+                }}
+              />
+            </label>
+            <span>
+              {visible.length} of {items.length}
+            </span>
+            <button
+              className={s.end}
+              onClick={download}
+              disabled={!visible.length}
+            >
+              <Download size={14} />
+              Export CSV
+            </button>
+          </div>
+          <div className={s.scroll}>
+            <table>
+              <thead>
+                <tr>
+                  <th
+                    aria-sort={
+                      order === 1
+                        ? "ascending"
+                        : order === -1
+                          ? "descending"
+                          : "none"
+                    }
+                  >
+                    <button
+                      onClick={() => {
+                        sort(order === 1 ? -1 : 1);
+                        page(0);
+                      }}
+                    >
+                      Product {order === 1 ? "↑" : order === -1 ? "↓" : "↕"}
+                    </button>
+                  </th>
+                  <th>SKU / ID</th>
+                  <th>Price</th>
+                  <th>Availability</th>
+                  <th>Checks</th>
+                </tr>
+              </thead>
+              <tbody>
+                {visible
+                  .slice(offset, offset + 50)
+                  .map(({ row, stock, warnings }, i) => (
+                    <tr key={row.sku + i}>
+                      <td>{row.title || "—"}</td>
+                      <td>{row.sku}</td>
+                      <td>{row.price || "—"}</td>
+                      <td data-stock={stock}>{stock || "Unknown"}</td>
+                      <td>{warnings.join(", ") || "Complete"}</td>
+                    </tr>
+                  ))}
+              </tbody>
+            </table>
+          </div>
+          {!visible.length && (
+            <div className={s.line}>
+              {items.length
+                ? "No matching products."
+                : "This catalog is empty."}
+            </div>
+          )}
+          {visible.length > 50 && (
+            <div className={s.line}>
+              <button disabled={!offset} onClick={() => page(offset - 50)}>
+                Previous
+              </button>
+              {offset + 1}–{Math.min(offset + 50, visible.length)}
+              <button
+                disabled={offset + 50 >= visible.length}
+                onClick={() => page(offset + 50)}
+              >
+                Next
+              </button>
+            </div>
+          )}
+        </>
+      )}
     </section>
   );
 }

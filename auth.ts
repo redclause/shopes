@@ -169,6 +169,8 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
   ],
   callbacks: {
     async jwt({ token, account }) {
+      // Middleware persists this per-session key for sessions predating Meta support.
+      if (!account && token.sub && !token.shopesSession) token.shopesSession = crypto.randomUUID();
       if (account) {
         const key = crypto.randomUUID();
         token.shopesSession = key;

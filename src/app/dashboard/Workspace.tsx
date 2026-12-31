@@ -1,23 +1,17 @@
 "use client";
 import { useState, useEffect, type ReactNode } from "react";
-import {
-  PanelsTopLeft,
-  Folder,
-  ChartNoAxesCombined,
-  Store,
-  ArrowUpRight,
-} from "lucide-react";
+import ShopesBrand from "../../components/ShopesBrand";
 import s from "./page.module.css";
 
 export default function Workspace({
-  home,
+  keywords,
   menu,
   children,
   projects,
   search,
   meta,
 }: {
-  home: string;
+  keywords: string;
   menu: ReactNode;
   children: ReactNode;
   projects: ReactNode;
@@ -47,77 +41,63 @@ export default function Workspace({
       window.removeEventListener("shopes:scan-project", scan);
     };
   }, [meta]);
-  const pages = [
-    ["overview", "Overview", PanelsTopLeft, children],
-    ["projects", "Projects", Folder, projects],
-    ["search", "Search performance", ChartNoAxesCombined, search],
-    ["meta", "Meta catalog", Store, meta],
-  ] as const;
+  const tabs = [
+    ["overview", "Overview"],
+    ["projects", "Projects"],
+    ["search", "Search Console"],
+    ...(meta ? [["meta", "Meta catalog"]] : []),
+  ];
   return (
     <main className={s.shell}>
       <header className={s.bar}>
         <div className={s.row}>
-          <a className={s.brand} href="/" aria-label={home}>
-            <svg width="36" height="36" viewBox="0 0 40 40" aria-hidden="true">
-              <rect width="40" height="40" rx="12" fill="#342455" />
-              <path
-                d="M30 9H16a7 7 0 0 0-7 7h14zM10 31h14a7 7 0 0 0 7-7H17z"
-                fill="#dcff83"
-              />
-              <path d="M9 18h16l6 4H15z" fill="#c2a7ff" />
-            </svg>
-            shopes
-          </a>
-          <nav aria-label="Workspace">
-            {pages.map(
-              ([id, label, Icon, node]) =>
-                node && (
-                  <a
-                    key={id}
-                    aria-current={view === id ? "page" : undefined}
-                    href={"#" + id}
-                  >
-                    <Icon size={16} />
-                    <span className={s.full}>{label}</span>
-                    <span className={s.short}>
-                      {id === "search"
-                        ? "Search"
-                        : id === "meta"
-                          ? "Meta"
-                          : label}
-                    </span>
-                  </a>
-                ),
-            )}
+          <ShopesBrand />
+          <nav aria-label="Tools">
+            <a href="#overview" aria-current="page">
+              Dashboard
+            </a>
+            <a href="/audit">Site Audit</a>
+            <a href="/keyword-research">{keywords}</a>
+            <a href="/product-intelligence">Product Intelligence</a>
+            <a href="/backlink-maker">Backlinks</a>
           </nav>
           <div className={s.user}>{menu}</div>
         </div>
       </header>
+      <div className={s.sub}>
+        <nav className={s.row} aria-label="Workspace">
+          {tabs.map(([key, label]) => (
+            <a
+              key={key}
+              href={"#" + key}
+              aria-current={view === key ? "page" : undefined}
+            >
+              {label}
+            </a>
+          ))}
+        </nav>
+      </div>
       <div className={s.body}>
-        {pages.map(
-          ([id, label, , node]) =>
-            node && (
-              <div key={id} hidden={view !== id}>
-                <div className={s.heading}>
-                  <h1>{id === "overview" ? "Store overview" : label}</h1>
-                  {id === "overview" ? (
-                    <a href="#projects">
-                      My projects <ArrowUpRight size={16} />
-                    </a>
-                  ) : (
-                    <a href="#overview">
-                      Scan a store <ArrowUpRight size={16} />
-                    </a>
-                  )}
-                </div>
-                {node}
-              </div>
-            ),
-        )}
+        <h1>
+          {view === "overview"
+            ? "Dashboard"
+            : tabs.find(([key]) => key === view)?.[1]}
+        </h1>
+        <div hidden={view !== "overview"}>{children}</div>
+        <div
+          className={s.projects}
+          hidden={view !== "projects" && view !== "overview"}
+        >
+          {projects}
+        </div>
+        <div className={s.search} hidden={view !== "search"}>
+          {search}
+        </div>
+        <div hidden={view !== "meta"}>{meta}</div>
         <footer className={s.footer}>
-          <a href="/#platform">Explore Shopes</a>
-          <a href="/privacy">Privacy</a>
           <a href="/blog">Blog</a>
+          <a href="/privacy">Privacy</a>
+          <a href="/terms">Terms</a>
         </footer>
       </div>
     </main>
