@@ -3,10 +3,8 @@ import { connect as tcpConnect, isIP } from "node:net";
 import { connect as tlsConnect } from "node:tls";
 import { Buffer } from "node:buffer";
 
-// Workers runtime: node:dns lookup() and node:http pinned lookup callbacks
-// are not implemented. Resolve all records, reject special-use addresses,
-// then connect TLS/TCP DIRECTLY to the validated IP with SNI and certificate
-// validation against the original hostname. No post-validation DNS lookup.
+// Validate DNS before every hop. Workers must use native HTTP egress;
+// standalone Node keeps its direct, IP-pinned connection.
 const MAX_HTML_BYTES = 1_000_000;
 const MAX_TRANSFER_BYTES = 1_150_000;
 const MAX_REDIRECTS = 3;
@@ -58,32 +56,11 @@ export function validateUrl(input: string): URL {
   return url;
 }
 
-type VerifiedTarget = { url: URL; ip: string; family: number; allCloudflare: boolean };
+type VerifiedTarget = { url: URL; ip: string };
 
-// Cloudflare's TCP sockets explicitly cannot reach Cloudflare IP ranges. Such
-// targets use native fetch ONLY after both IPv4 and IPv6 DNS answers pass the
-// public-address policy and ALL records are verified as Cloudflare edge IPs.
-// Native Workers fetch also enforces the platform's restricted network egress.
-// Redirects are ALWAYS manual and revalidated. Normal sites use pinned sockets.
-const CF_IPV4 = [
-  "173.245.48.0/20", "103.21.244.0/22", "103.22.200.0/22",
-  "103.31.4.0/22", "141.101.64.0/18", "108.162.192.0/18",
-  "190.93.240.0/20", "188.114.96.0/20", "197.234.240.0/22",
-  "198.41.128.0/17", "162.158.0.0/15", "104.16.0.0/13",
-  "104.24.0.0/14", "172.64.0.0/13", "131.0.72.0/22",
-];
-const CF_IPV6 = ["2400:cb00:", "2606:4700:", "2803:f800:", "2405:b500:", "2405:8100:", "2a06:98c0:", "2c0f:f248:"];
-
-function inIpv4Cidr(address: string, cidr: string): boolean {
-  const [subnet, maskText] = cidr.split("/");
-  const bits = Number(maskText);
-  const octets = (s: string) => s.split(".").reduce((n, v) => ((n << 8) | Number(v)) >>> 0, 0);
-  const mask = bits === 0 ? 0 : (0xffffffff << (32 - bits)) >>> 0;
-  return (octets(address) & mask) === (octets(subnet) & mask);
-}
-function isCloudflareIp(address: string): boolean {
-  if (isIP(address) === 4) return CF_IPV4.some((cidr) => inIpv4Cidr(address, cidr));
-  return CF_IPV6.some((prefix) => address.toLowerCase().startsWith(prefix));
+function inWorker() {
+  return globalThis.navigator?.userAgent === "Cloudflare-Workers" ||
+    process.env.SHOPES_CLOUDFLARE_RUNTIME === "1";
 }
 
 async function resolvePublicTarget(input: string): Promise<VerifiedTarget> {
@@ -95,7 +72,7 @@ async function resolvePublicTarget(input: string): Promise<VerifiedTarget> {
   if (!addresses.length || addresses.some((ip) => !isPublicAddress(ip))) {
     throw new Error("This hostname does not resolve exclusively to public IP addresses.");
   }
-  return { url, ip: four[0] || six[0], family: four.length ? 4 : 6, allCloudflare: addresses.every(isCloudflareIp) };
+  return { url, ip: four[0] || six[0] };
 }
 
 type HttpResult = { status: number; headers: Record<string, string>; body: Buffer };
@@ -197,6 +174,12 @@ async function cloudflareFetch(target: VerifiedTarget): Promise<HttpResult> {
     },
     signal: AbortSignal.timeout(TIMEOUT_MS),
   });
+  // Do not read redirect or denial bodies as page content.
+  if ([301, 302, 303, 307, 308, 401, 403, 429, 503].includes(response.status) ||
+      response.headers.get("cf-mitigated") === "challenge") {
+    await response.body?.cancel().catch(() => {});
+    return { status: response.status, headers: Object.fromEntries(response.headers), body: Buffer.alloc(0) };
+  }
   const rawLength = Number(response.headers.get("content-length") || "0");
   if (Number.isFinite(rawLength) && rawLength > MAX_HTML_BYTES) {
     await response.body?.cancel();
@@ -225,9 +208,16 @@ export async function fetchPublicHtml(input: string): Promise<{ html: string; st
   let current = input;
   for (let redirects = 0; redirects <= MAX_REDIRECTS; redirects++) {
     const target = await resolvePublicTarget(current);
-    const result = target.allCloudflare && process.env.SHOPES_CLOUDFLARE_RUNTIME === "1"
-      ? await cloudflareFetch(target)
-      : await pinnedRequest(target);
+    let result: HttpResult;
+    try {
+      result = await (inWorker() ? cloudflareFetch(target) : pinnedRequest(target));
+    } catch (error) {
+      if (error instanceof Error && error.message.includes("1 MB audit limit")) throw error;
+      throw new Error("Could not reach the website. Check the public URL or try again later.");
+    }
+    if (result.headers["cf-mitigated"] === "challenge" || [401, 403, 429, 503].includes(result.status)) {
+      throw new Error("The website restricted access or is temporarily unavailable (HTTP " + result.status + "). No audit was generated.");
+    }
     if ([301, 302, 303, 307, 308].includes(result.status)) {
       if (!result.headers.location || redirects === MAX_REDIRECTS) throw new Error("The website redirected too many times or returned an invalid redirect.");
       current = new URL(result.headers.location, target.url).toString();
@@ -238,7 +228,12 @@ export async function fetchPublicHtml(input: string): Promise<{ html: string; st
       throw new Error("The URL did not return an HTML page, so a technical HTML audit could not be completed.");
     }
     if (result.body.length > MAX_HTML_BYTES) throw new Error("The HTML document exceeds the 1 MB audit limit.");
-    return { html: result.body.toString("utf8"), status: result.status, finalUrl: target.url.toString(), contentType };
+    const html = result.body.toString("utf8");
+    if (/<title[^>]*>\s*(?:Amazon\s+)?Robot Check\s*<\/title>/i.test(html) ||
+        /<form\b[^>]*\baction\s*=\s*["'][^"']*\/errors\/validateCaptcha/i.test(html)) {
+      throw new Error("The website requires human verification. Its verification page cannot be audited. Try another public page.");
+    }
+    return { html, status: result.status, finalUrl: target.url.toString(), contentType };
   }
   throw new Error("The website redirected too many times.");
 }
