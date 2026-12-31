@@ -3,7 +3,7 @@ import { useEffect, useState, useMemo } from "react";
 import type { Choice } from "../lib/meta-catalog";
 import type { Listing } from "../lib/channel-listings";
 import { reportCsv, reportRows } from "../lib/meta-report";
-import { signIn } from "next-auth/react";
+import { getSession, signIn } from "next-auth/react";
 import { Download, Search, Infinity as MetaIcon } from "lucide-react";
 import s from "./MetaCatalog.module.css";
 class Expired extends Error {}
@@ -109,7 +109,15 @@ export default function MetaCatalog() {
     setItems(null);
     page(0);
     try {
-      if (action === "connect" && !signed) return await login();
+      if (action === "connect") {
+        if (!signed) return await login();
+        // Persist a legacy session's key before binding the OAuth state to it.
+        if (!(await getSession({ broadcast: false }))) {
+          const current = await call();
+          if (!current.signedIn) return await login();
+          throw Error("Could not refresh the connection. Try again.");
+        }
+      }
       const data = await call(
         action,
         id,
