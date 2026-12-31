@@ -6,7 +6,7 @@ import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { once } from "node:events";
 import { createServer } from "node:net";
-import { encode } from "next-auth/jwt";
+import { encode, decode } from "next-auth/jwt";
 const origin = "https://shopes.example";
 const secret = randomBytes(48).toString("base64url");
 const probe = createServer();
@@ -137,7 +137,10 @@ try {
       ).location,
     );
     assert.equal(u.searchParams.get("config_id"), "456");
-    assert.equal(u.searchParams.get("scope"), "public_profile,catalog_management");
+    assert.equal(
+      u.searchParams.get("scope"),
+      "public_profile,catalog_management",
+    );
     assert.equal(
       u.searchParams.get("redirect_uri"),
       origin + "/api/auth/callback/facebook",
@@ -182,6 +185,30 @@ try {
   assert.equal((await call("/api/meta", "disconnect")).status, 200);
   assert.equal((await call("/api/meta")).json().connected, false);
   const salt = "__Secure-authjs.session-token";
+  jar = {
+    [salt]: await encode({
+      salt,
+      secret,
+      token: { sub: "legacy", name: "Legacy" },
+    }),
+  };
+  assert.equal((await call("/dashboard")).status, 200);
+  assert.equal((await call("/api/auth/session")).status, 200);
+  const migrated = (await decode({ salt, secret, token: jar[salt] }))
+    ?.shopesSession;
+  assert.ok(migrated);
+  assert.equal(
+    (await call("/api/auth/session")).json().shopesSession,
+    migrated,
+  );
+  assert.equal((await call("/api/meta")).json().connected, false);
+  const legacy = new URL((await call("/api/meta", "connect")).json().url);
+  const result = await call(
+    "/api/meta?code=mock&state=" +
+      encodeURIComponent(legacy.searchParams.get("state")),
+  );
+  assert.equal(result.location, origin + "/dashboard?meta=connected#meta");
+  assert.equal((await call("/api/meta")).json().connected, true);
   jar = {
     [salt]: await encode({
       salt,
