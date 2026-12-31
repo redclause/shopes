@@ -32,7 +32,8 @@ The Cloudflare transport in `src/lib/audit/cloudflare-transport.ts`:
 - Accepts only standard HTTP/HTTPS 80/443 public domain URLs.
 - Rejects IP literals, local/internal/special-use IP addresses, nonstandard ports and userinfo.
 - Validates DNS answers for every hop of a redirect chain, rejects private results, caps redirects.
-- Uses IP-pinned TLS/TCP with hostname/SNI verification for ordinary sites; Cloudflare-fronted DNS answers use runtime-gated Workers fetch because Cloudflare blocks outgoing TCP sockets to Cloudflare IP ranges.
+- Uses native fetch on Workers for all validated HTTP(S) destinations, with manual redirects. Workers resolves the hostname again and enforces its own egress policy. Standalone Node retains IP-pinned sockets. Only set SHOPES_CLOUDFLARE_RUNTIME=1 inside Workers.
+- Rejects access denials, rate limits and recognized robot checks instead of scoring interstitials.
 - Limits HTML to 1 MB and network calls to 8 seconds.
 - Does not enable public unauthenticated crawling.
 
