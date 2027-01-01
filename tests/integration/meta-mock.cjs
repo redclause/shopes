@@ -42,3 +42,15 @@ globalThis.fetch = async (req, opts) => {
     });
   return Response.json({ error: "not supported" }, { status: 400 });
 };
+
+const dnsMock = require("node:dns/promises");
+dnsMock.resolve4 = async () => ["93.184.216.34"];
+dnsMock.resolve6 = async () => [];
+require("node:module").syncBuiltinESMExports();
+const metaFetch=globalThis.fetch;
+globalThis.fetch=async (req,opts)=>{
+ const url=new URL(req.url||req);
+ if(url.hostname!=="shopes-fixture.com")return metaFetch(req,opts);
+ const body=url.pathname==="/review"?'<a href="https://brand.com/item" rel="ugc">Trial item</a>':'<script type="application/ld+json">{"@type":"Product","name":"Trial item","offers":{"price":"30","priceCurrency":"GEL"}}</script>';
+ return new Response(body,{status:url.pathname==="/missing"?404:200,headers:{"content-type":"text/html"}});
+};

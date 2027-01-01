@@ -3,8 +3,8 @@ import { auth, signOut } from "../../../auth";
 import { redirect } from "next/navigation";
 import BacklinkMakerClient from "./BacklinkMakerClient";
 export const metadata: Metadata = {
-  title: "Backlink Maker",
-  description: "Authenticated Shopes backlink submission workspace.",
+  title: "Backlinks",
+  description: "Verify links and compare referring pages across stores.",
   robots: { index: false, follow: false },
 };
 
