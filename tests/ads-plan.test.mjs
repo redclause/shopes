@@ -182,3 +182,22 @@ test("blocks redirects on both Google endpoints without exposing a destination o
     f.mock.restore();
   }
 });
+test("discover direct and managed advertisers without user-entered IDs",async t=>{
+ const direct="1111111111",manager="2222222222",child="3333333333";
+ t.mock.method(globalThis,"fetch",async (url,opts)=>{
+ assert.equal(opts.headers.Authorization,"Bearer ephemeral");
+ if(url.endsWith(":listAccessibleCustomers"))return Response.json({resourceNames:["customers/"+direct,"customers/"+manager]});
+ if(opts.body.includes("FROM customer_client"))return Response.json({results:[{customerClient:{id:child,descriptiveName:"Child"}},{customerClient:{id:direct}}]});
+ return Response.json({results:[{customer:{status:"ENABLED",manager:url.includes(manager),descriptiveName:"Direct"}}]});
+ });
+ const response=await handlePlan(req({action:"accounts"}),true,allow);
+ assert.equal(response.status,200);
+ assert.deepEqual((await response.json()).accounts,[{customer:child,name:"Child",manager},{customer:direct,name:"Direct",manager:""}]);
+});
+test("account listing does not send tokens cross-site or leak Google errors",async t=>{
+ const f=t.mock.method(globalThis,"fetch",async()=>new Response("private error",{status:403}));
+ assert.equal((await handlePlan(req({action:"accounts"},{origin:"https://invalid.test"}),true,allow)).status,403);
+ assert.equal(f.mock.calls.length,0);
+ const result=await handlePlan(req({action:"accounts"}),true,allow);
+ assert.doesNotMatch(await result.text(),/private error|ephemeral/);
+});

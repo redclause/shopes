@@ -15,15 +15,38 @@ async function request(token: string, path = "", body?: object) {
     credentials: "omit",
     signal: AbortSignal.timeout(20000),
   });
+  if (res.status === 403) {
+    const detail = await res.json().catch(() => null);
+    const info = JSON.stringify(detail?.error ?? {});
+    if (
+      /SERVICE_DISABLED|accessNotConfigured|has not been used|API is disabled/i.test(
+        info,
+      )
+    )
+      throw Error(
+        "Search Console API is disabled for the Shopes Google Cloud project. Contact Shopes support.",
+      );
+    if (
+      /ACCESS_TOKEN_SCOPE_INSUFFICIENT|insufficientPermissions|insufficient authentication scopes/i.test(
+        info,
+      )
+    )
+      throw Error("Reconnect and grant read-only Search Console access.");
+    if (/quota|rateLimitExceeded/i.test(info))
+      throw Error("Search Console quota reached. Try later.");
+    throw Error(
+      path
+        ? "This Google account cannot read the selected property. Choose another property or check its permissions."
+        : "Google denied access to the property list. Reconnect with a Google account that has Search Console access.",
+    );
+  }
   if (!res.ok)
     throw Error(
       res.status === 401
         ? "Access expired. Connect again."
-        : res.status === 403
-          ? "Check Search Console API access, property permission and Google consent."
-          : res.status === 429
-            ? "Google quota reached. Try later."
-            : "Google could not load the report (" + res.status + ").",
+        : res.status === 429
+          ? "Google quota reached. Try later."
+          : "Google could not load the report (" + res.status + ").",
     );
   return res.json();
 }
@@ -42,7 +65,7 @@ export async function performanceReport(
   site: string,
   days: number,
   filter: string,
-  country="",
+  country = "",
 ) {
   const date = (offset: number) =>
     new Intl.DateTimeFormat("sv-SE", {
@@ -62,10 +85,34 @@ export async function performanceReport(
       dimensions: ["query"],
       type: "web",
       rowLimit: 25000,
-      ...(filter||country?{dimensionFilterGroups:[{filters:[
-        ...(filter?[{dimension:"query",operator:"contains",expression:filter}]:[]),
-        ...(country?[{dimension:"country",operator:"equals",expression:country}]:[])
-      ]}]}:{}),
+      ...(filter || country
+        ? {
+            dimensionFilterGroups: [
+              {
+                filters: [
+                  ...(filter
+                    ? [
+                        {
+                          dimension: "query",
+                          operator: "contains",
+                          expression: filter,
+                        },
+                      ]
+                    : []),
+                  ...(country
+                    ? [
+                        {
+                          dimension: "country",
+                          operator: "equals",
+                          expression: country,
+                        },
+                      ]
+                    : []),
+                ],
+              },
+            ],
+          }
+        : {}),
     },
   );
   return {
@@ -95,7 +142,7 @@ export async function queryPages(
   site: string,
   dates: { startDate: string; endDate: string },
   query: string,
-  country="",
+  country = "",
 ) {
   const data = await request(
     token,
@@ -110,7 +157,15 @@ export async function queryPages(
         {
           filters: [
             { dimension: "query", operator: "equals", expression: query },
-            ...(country?[{dimension:"country",operator:"equals",expression:country}]:[]),
+            ...(country
+              ? [
+                  {
+                    dimension: "country",
+                    operator: "equals",
+                    expression: country,
+                  },
+                ]
+              : []),
           ],
         },
       ],

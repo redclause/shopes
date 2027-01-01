@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import {
   matches,
   projectUrl,
@@ -296,6 +296,85 @@ function History({
     </section>
   );
 }
+const regions =
+    "AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BV BW BY BZ CA CC CD CF CG CH CI CK CL CM CN CO CR CU CV CW CX CY CZ DE DJ DK DM DO DZ EC EE EG EH ER ES ET FI FJ FK FM FO FR GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GS GT GU GW GY HK HM HN HR HT HU ID IE IL IM IN IO IQ IR IS IT JE JM JO JP KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML MM MN MO MP MQ MR MS MT MU MV MW MX MY MZ NA NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM PN PR PS PT PW PY QA RE RO RS RU RW SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ TC TD TF TG TH TJ TK TL TM TN TO TR TT TV TW TZ UA UG UM US UY UZ VA VC VE VG VI VN VU WF WS YE YT ZA ZM ZW",
+  langs =
+    "aa ab ae af ak am an ar as av ay az ba be bg bh bi bm bn bo br bs ca ce ch co cr cs cu cv cy da de dv dz ee el en eo es et eu fa ff fi fj fo fr fy ga gd gl gn gu gv ha he hi ho hr ht hu hy hz ia id ie ig ii ik io is it iu ja jv ka kg ki kj kk kl km kn ko kr ks ku kv kw ky la lb lg li ln lo lt lu lv mg mh mi mk ml mn mr ms mt my na nb nd ne ng nl nn no nr nv ny oc oj om or os pa pi pl ps pt qu rm rn ro ru rw sa sc sd se sg si sk sl sm sn so sq sr ss st su sv sw ta te tg th ti tk tl tn to tr ts tt tw ty ug uk ur uz ve vi vo wa wo xh yi yo za zh zu";
+function ProjectOptions({
+  name,
+  label,
+}: {
+  name: "market" | "language";
+  label: string;
+}) {
+  const [selected, set] = useState<string[]>([]),
+    [filter, search] = useState("");
+  const box = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    const close = (event: Event) => {
+      if (box.current && !box.current.contains(event.target as Node))
+        box.current.open = false;
+    };
+    document.addEventListener("click", close);
+    return () => document.removeEventListener("click", close);
+  }, []);
+  const names = new Intl.DisplayNames(["en"], {
+    type: name === "market" ? "region" : "language",
+  });
+  const list = (name === "market" ? regions : langs)
+    .split(" ")
+    .map((code) => names.of(code) || code)
+    .sort();
+  return (
+    <div className={s.picker}>
+      <span>{label}</span>
+      <input type="hidden" name={name} value={selected.join(", ")} />
+      <details
+        ref={box}
+        onKeyDown={(e) => {
+          if (e.key === "Escape") e.currentTarget.open = false;
+        }}
+      >
+        <summary>
+          {selected.length
+            ? selected.slice(0, 2).join(", ") +
+              (selected.length > 2 ? " +" + (selected.length - 2) : "")
+            : "Select " + label.toLowerCase()}
+        </summary>
+        <div className={s.choice}>
+          <input
+            type="search"
+            aria-label={"Search " + label}
+            placeholder="Search"
+            value={filter}
+            onChange={(e) => search(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") e.preventDefault();
+            }}
+          />
+          {list
+            .filter((x) => x.toLowerCase().includes(filter.toLowerCase()))
+            .map((x) => (
+              <label key={x}>
+                <input
+                  type="checkbox"
+                  checked={selected.includes(x)}
+                  onChange={(e) =>
+                    set(
+                      e.target.checked
+                        ? [...selected, x]
+                        : selected.filter((v) => v !== x),
+                    )
+                  }
+                />
+                {x}
+              </label>
+            ))}
+        </div>
+      </details>
+    </div>
+  );
+}
 export default function AccountProjects() {
   const { projects, notice, ready, reload } = useProjects();
   const [adding, toggle] = useState(false),
@@ -332,6 +411,10 @@ export default function AccountProjects() {
             e.preventDefault();
             const v = Object.fromEntries(new FormData(e.currentTarget));
             try {
+              if (!v.market || !v.language) {
+                warn("Choose at least one market and language.");
+                return;
+              }
               projectUrl(String(v.url));
               void change({ action: "create", ...v });
             } catch {
@@ -339,19 +422,19 @@ export default function AccountProjects() {
             }
           }}
         >
-          {["name", "url", "market", "language"].map((n, i) => (
+          {["name", "url"].map((n, i) => (
             <label key={n}>
-              {["Project", "Website", "Market", "Language"][i]}
+              {["Project", "Website"][i]}
               <input
                 name={n}
                 required
                 maxLength={n === "url" ? 2048 : 80}
-                placeholder={
-                  ["Store name", "example.com", "Georgia", "Georgian"][i]
-                }
+                placeholder={["Store name", "example.com"][i]}
               />
             </label>
           ))}
+          <ProjectOptions name="market" label="Markets" />
+          <ProjectOptions name="language" label="Languages" />
           <button disabled={busy}>Save project</button>
         </form>
       )}

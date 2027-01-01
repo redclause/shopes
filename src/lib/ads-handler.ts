@@ -42,7 +42,9 @@ export async function handlePlan(
       }
       content += decoder.decode(value, { stream: true });
     }
-    plan = planRequest(JSON.parse(content + decoder.decode()));
+    const input = JSON.parse(content + decoder.decode());
+    if (input?.action === "accounts") return accounts(bearer);
+    plan = planRequest(input);
   } catch {
     return failure(400, "Check the account, seed and targeting fields.");
   }
@@ -104,5 +106,103 @@ export async function handlePlan(
     return e instanceof Response
       ? e
       : failure(502, "Could not load Google Ads ideas. Try again.");
+  }
+}
+
+// Discover only accounts granted to this session. Never persist the access token.
+async function accounts(bearer: string) {
+  const root = "https://googleads.googleapis.com/v26/customers";
+  const signal = AbortSignal.timeout(20000);
+  const items = new Map<
+    string,
+    { name: string; customer: string; manager: string }
+  >();
+  async function read(path: string, query?: string) {
+    const res = await fetch(root + path, {
+      method: query ? "POST" : "GET",
+      headers: {
+        Authorization: bearer,
+        ...(query ? { "Content-Type": "application/json" } : {}),
+      },
+      body: query ? JSON.stringify({ query }) : undefined,
+      redirect: "manual",
+      credentials: "omit",
+      cache: "no-store",
+      signal,
+    });
+    if (!res.ok)
+      throw failure(
+        res.status === 401 ? 401 : 502,
+        res.status === 429
+          ? "Google Ads quota reached. Try later."
+          : "Unable to list Google Ads accounts. Reconnect with an account that has advertiser access.",
+      );
+    return res.json();
+  }
+  try {
+    const list = await read(":listAccessibleCustomers");
+    const ids: string[] = (list.resourceNames || [])
+      .map((v: string) => /^customers\/(\d{10})$/.exec(v)?.[1])
+      .filter(Boolean);
+    const roots = ids.slice(0, 15);
+    let incomplete = ids.length > roots.length;
+    const add = (customer: string, name: string, manager = "") => {
+      if (/^\d{10}$/.test(customer) && (!manager || !items.has(customer)))
+        items.set(customer, { customer, manager, name: name || "Advertiser" });
+    };
+    for (let i = 0; i < roots.length; i += 3)
+      await Promise.all(
+        roots.slice(i, i + 3).map(async (id) => {
+          try {
+            const path = "/" + id + "/googleAds:search";
+            const data = await read(
+              path,
+              "SELECT customer.manager, customer.descriptive_name, customer.status, customer.test_account FROM customer LIMIT 1",
+            );
+            const account = data.results?.[0]?.customer;
+            if (!account || account.status !== "ENABLED" || account.testAccount)
+              return;
+            if (!account.manager) {
+              add(id, account.descriptiveName);
+              return;
+            }
+            const clients = await read(
+              path,
+              "SELECT customer_client.id, customer_client.descriptive_name FROM customer_client WHERE customer_client.manager = FALSE AND customer_client.test_account = FALSE AND customer_client.status = 'ENABLED' LIMIT 501",
+            );
+            if (clients.results?.length > 500) incomplete = true;
+            for (const row of (clients.results || []).slice(0, 500))
+              add(
+                String(row.customerClient.id),
+                row.customerClient.descriptiveName,
+                id,
+              );
+          } catch {
+            incomplete = true;
+          }
+        }),
+      );
+    if (!items.size)
+      return failure(
+        400,
+        incomplete
+          ? "Could not read advertiser accounts. Reconnect Google Ads and check your access."
+          : "No active advertiser account found. Connect a Google account with advertiser access.",
+      );
+    return Response.json(
+      {
+        accounts: [...items.values()].sort(
+          (a, b) =>
+            a.name.localeCompare(b.name) ||
+            a.customer.localeCompare(b.customer),
+        ),
+        incomplete,
+      },
+      { headers },
+    );
+  } catch (e) {
+    return e instanceof Response
+      ? e
+      : failure(502, "Unable to retrieve accounts. Reconnect Google Ads.");
   }
 }
