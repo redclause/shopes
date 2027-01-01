@@ -1,5 +1,6 @@
 "use client";
-import { useState, useMemo, useEffect, useRef } from "react";
+import { useScope } from "./Scope";
+import { type ReactNode, useState, useMemo, useEffect, useRef } from "react";
 import { Download, ArrowRight, RotateCw, CheckCircle2 } from "lucide-react";
 import {
   catalogTasks,
@@ -22,13 +23,13 @@ type Result = Report & {
   previous?: number;
   checked: string[];
 };
-export default function StoreScan({
-  metaEnabled = false,
-}: {
-  metaEnabled?: boolean;
-}) {
-  const [mode, choose] = useState(modes[0]),
-    [address, edit] = useState(""),
+export default function StoreScan({ catalog }: { catalog: ReactNode }) {
+  const { state } = useScope();
+  const direct = state.hash === "meta";
+  const [source, choose] = useState("Website");
+  const [social, setSocial] = useState("Facebook");
+  const mode = direct ? social : source;
+  const [address, edit] = useState(""),
     [follow, check] = useState(true);
   const [report, show] = useState<Result>(),
     [status, progress] = useState(""),
@@ -197,6 +198,7 @@ export default function StoreScan({
     setTimeout(() => URL.revokeObjectURL(link.href), 1000);
   }
   return (
+    <>
     <section className={s.panel} id="audits" aria-label="Store scanner">
       <div className={s.hero}>
         <form
@@ -213,26 +215,22 @@ export default function StoreScan({
                 disabled={!!status}
                 aria-pressed={mode === m}
                 onClick={() => {
-                  if ((m === "Facebook"||m==="Instagram") && metaEnabled) {
-                    location.hash = "meta";
-                    return;
+                  if (mode === m) return;
+                  const isSocial = m === "Facebook" || m === "Instagram";
+                  if (isSocial) setSocial(m);
+                  if (!direct || !isSocial) choose(m);
+                  if (!isSocial) {
+                    if (source !== m) edit("");
+                    if (direct) location.hash = "audits";
                   }
-                  if (mode !== m) {
-                    choose(m);
-                    warn("");
-                    edit("");
-                  }
+                  warn("");
                 }}
               >
                 {m}
               </button>
             ))}
           </div>
-          {facebook ? (
-            <div className={s.social}>
-              <p>Facebook catalog connections are unavailable.</p>
-            </div>
-          ) : (
+          {!facebook && (
             <>
               <div className={s.entry}>
                 <label className={s.grow}>
@@ -289,7 +287,7 @@ export default function StoreScan({
         {status && <p role="status">{status}</p>}
         {error && <p role="alert">{error}</p>}
       </div>
-      {!!history.length && (
+      {!facebook && !!history.length && (
         <details>
           <summary>Recent reports in this tab ({history.length})</summary>
           <div className={s.line}>
@@ -304,7 +302,7 @@ export default function StoreScan({
           </div>
         </details>
       )}
-      {report && (
+      {!facebook && report && (
         <div className={s.report}>
           <div className={s.line}>
             <div className={s.grow}>
@@ -466,5 +464,9 @@ export default function StoreScan({
         </div>
       )}
     </section>
+    <div hidden={!facebook}>
+      {catalog || <p>Catalog connection is unavailable.</p>}
+    </div>
+    </>
   );
 }
