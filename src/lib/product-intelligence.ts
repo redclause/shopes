@@ -1,5 +1,9 @@
 export type ProductData = {
   id?: string;
+  gtin?:string;
+  sku?:string;
+  htmlImages?:number;
+  error?:string;
   url?: string;
   title?: string;
   description?: string;

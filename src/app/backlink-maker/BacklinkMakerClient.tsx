@@ -1,4 +1,5 @@
 "use client";
+import Referrals from "./Referrals";
 import { SiteHeader, SiteFooter } from "../../components/SiteChrome";
 
 import { LinkReport } from "../../components/Reports";
@@ -248,7 +249,7 @@ export default function BacklinkMakerClient({ userName, userEmail, userImage, si
 
   return (
     <><SiteHeader active="/backlink-maker" menu={<UserMenu name={userName} email={userEmail} image={userImage} signOutAction={signOutAction} />}/><main className="work"><h1>Backlinks</h1>
-<div className={styles.container}><LinkReport />
+<div className={styles.container}><Referrals /><LinkReport />
         <form className={styles.formCard} onSubmit={handleGenerate}>
           <div className={styles.cardHeading}><span className={styles.iconTile}><Link2 size={19} /></span><div><h2>Build your backlink snippet</h2><p>Start with the exact page you want people to discover.</p></div></div>
           <label className={styles.field}>
@@ -447,4 +448,3 @@ export default function BacklinkMakerClient({ userName, userEmail, userImage, si
     </main><SiteFooter/></>
   );
 }
-

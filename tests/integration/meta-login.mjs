@@ -31,6 +31,7 @@ const server = spawn(
       PATH: process.env.PATH,
       NODE_ENV: "production",
       NEXT_TELEMETRY_DISABLED: "1",
+      SHOPES_CLOUDFLARE_RUNTIME: "1",
       AUTH_SECRET: secret,
       AUTH_URL: origin,
       SHOPES_META_ENABLED: "true",
@@ -159,7 +160,19 @@ try {
     );
   }
   assert.equal((await call("/api/workspace")).status,401);
+  const listing="/api/product-intelligence",referrals="/api/backlink-maker/discover";
+  const analyze=(path,body)=>call(path,"",JSON.stringify(body));
+  assert.equal((await analyze(listing,{})).status,401);
+  assert.equal((await analyze(referrals,{})).status,401);
   await facebookLogin("profile-only");
+  const fixture="https://shopes-fixture.com";
+  const analysis=(await analyze(listing,{url:fixture,competitors:[fixture+"/missing"]})).json();
+  assert.equal(analysis.product?.price,30,JSON.stringify(analysis));
+  assert.match(analysis.competitors[0].error,/404/);
+  const report=(await analyze(referrals,{source:fixture+"/review",domains:["brand.com"]})).json();
+  assert.equal(report.hits[0].anchorText,"Trial item");
+  assert.equal(report.hits[0].isNofollow,true);
+  assert.equal((await analyze(referrals,{source:"http://localhost/",domains:["brand.com"]})).status,400);
   const owner = (await call("/api/auth/session")).json().workspace;
   assert.match(owner,/^[0-9a-f]{64}$/);
   assert.equal((await call("/dashboard")).status, 200);

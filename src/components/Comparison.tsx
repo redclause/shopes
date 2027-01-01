@@ -1,0 +1,156 @@
+"use client";
+import { scoreProduct, type ProductData } from "../lib/product-intelligence";
+import { csvText, gap } from "../lib/product-page";
+import s from "./Analysis.module.css";
+export function download(name: string, rows: (string | number)[][]) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(
+    new Blob(["\ufeff", csvText(rows)], { type: "text/csv;charset=utf-8" }),
+  );
+  a.download = name + ".csv";
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+}
+export function Comparison({
+  product,
+  competitors,
+  checked,
+}: {
+  product: ProductData;
+  competitors: ProductData[];
+  checked: string;
+}) {
+  const pages = [product, ...competitors.filter((p) => !p.error)],
+    failed = competitors.filter((p) => p.error);
+  const fields: [string, (p: ProductData) => string | number | undefined][] = [
+    ["Listing", (p) => p.title],
+    ["Brand", (p) => p.brand],
+    ["GTIN", (p) => p.gtin],
+    ["SKU", (p) => p.sku],
+    [
+      "Price",
+      (p) =>
+        p.price ? [p.currency, p.price].filter(Boolean).join(" ") : undefined,
+    ],
+    [
+      "Price vs yours",
+      (p) => {
+        const delta = gap(product, p);
+        return p === product || delta === null
+          ? undefined
+          : (delta > 0 ? "+" : "") + delta + "%";
+      },
+    ],
+    ["Availability", (p) => p.availability],
+    ["Rating", (p) => p.rating],
+    ["Reviews / ratings", (p) => p.reviewCount],
+    ["Product schema", (p) => (p.productSchema ? "Found" : "Not detected")],
+    ["Canonical", (p) => (p.canonical ? "Found" : "Not detected")],
+    [
+      "Images with alt",
+      (p) =>
+        p.htmlImages ? p.imagesWithAlt + " / " + p.htmlImages : undefined,
+    ],
+    ["Description length", (p) => p.description?.length],
+    ["Page score", (p) => scoreProduct(p).overall + " / 100"],
+  ];
+  const rows = fields.map(([label, get]) => [
+    label,
+    ...pages.map((p) => get(p) ?? "—"),
+  ]);
+  const hosts = Array.from(
+    new Set(pages.map((p) => new URL(p.url!).hostname.replace(/^www\./, ""))),
+  ).slice(0, 5);
+  const rival = pages.slice(1);
+  const insights = [
+    !product.productSchema &&
+      rival.some((p) => p.productSchema) &&
+      "Add Product structured data to your listing.",
+    !product.availability &&
+      rival.some((p) => p.availability) &&
+      "Include current availability in your offer.",
+    !product.currency &&
+      rival.some((p) => p.currency) &&
+      "Include the currency in your offer.",
+    !product.canonical &&
+      rival.some((p) => p.canonical) &&
+      "Check your canonical URL.",
+  ].filter(Boolean);
+  return (
+    <section className={s.box}>
+      <div className={s.bar}>
+        <h2>
+          {competitors.length ? "Competitor comparison" : "Listing details"}
+        </h2>
+        <button
+          onClick={() =>
+            download("listings", [
+              ["Checked", checked],
+              ["Source", ...pages.map((p) => p.url!)],
+              ...rows,
+            ])
+          }
+        >
+          Export CSV
+        </button>
+        <a
+          href={
+            "/backlink-maker#domains=" + encodeURIComponent(hosts.join(","))
+          }
+        >
+          Check referring pages →
+        </a>
+      </div>
+      <p>
+        {new Date(checked).toLocaleString()} · Original HTML before edits. A
+        dash means unknown or not applicable.
+      </p>
+      {failed.map((p, i) => (
+        <p role="alert" key={i}>
+          {p.url} · {p.error}
+        </p>
+      ))}
+      {!!insights.length && (
+        <ul>
+          {insights.map((v, i) => (
+            <li key={i}>{v}</li>
+          ))}
+        </ul>
+      )}
+      <div className={s.scroll}>
+        <table>
+          <thead>
+            <tr>
+              <th>Metric</th>
+              {pages.map((p, i) => (
+                <th key={i}>
+                  <a target="_blank" rel="noreferrer" href={p.url}>
+                    {i ? "Competitor " + i : "Your listing"} ↗
+                  </a>
+                  <div>{new URL(p.url!).hostname}</div>
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map(([label, ...values]) => (
+              <tr key={label}>
+                <th scope="row">{label}</th>
+                {values.map((v, i) => (
+                  <td key={i}>{v}</td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {rival.length > 0 && (
+        <p>
+          Price gaps use your price as the baseline. Currency must match.
+          Different GTINs are excluded. Confirm variants when identifiers are
+          missing.
+        </p>
+      )}
+    </section>
+  );
+}

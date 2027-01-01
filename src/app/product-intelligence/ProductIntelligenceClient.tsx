@@ -1,6 +1,7 @@
 "use client";
 import { SiteHeader, SiteFooter } from "../../components/SiteChrome";
 
+import { Comparison } from "../../components/Comparison";
 import { ChannelReport } from "../../components/Reports";
 
 
@@ -98,7 +99,7 @@ function priorityClass(priority: ProductRecommendation["priority"]): string {
 
 export default function ProductIntelligenceClient({ userName, userEmail, userImage, signOutAction }: { userName: string; userEmail: string; userImage?: string | null; signOutAction: () => Promise<void> }) {
   const [url, setUrl] = useState("");
-  const [competitorUrls, setCompetitorUrls] = useState(["", ""]);
+  const [competitorUrls, setCompetitorUrls] = useState([""]);
   const [source,setSource]=useState(0);
   const [result, setResult] = useState<AnalysisResponse | null>(null);
   const [catalog, setCatalog] = useState<ProductData[]>([]);
@@ -200,8 +201,9 @@ export default function ProductIntelligenceClient({ userName, userEmail, userIma
   <label htmlFor="product-url">Product page URL</label>
             <div className={styles.urlField}><Globe2 size={16} /><input id="product-url" value={url} onChange={(event) => setUrl(event.target.value)} placeholder="https://store.com/products/item" required /></div>
             <div className={styles.competitorInputs}>
-              <label>Optional competitor URLs <span>Compare up to 2 pages you choose</span></label>
+              <label>Optional competitor URLs <span>Compare up to 4 public pages</span></label>
               {competitorUrls.map((value, index) => <input aria-label={"Competitor URL "+(index+1)} key={index} value={value} onChange={(event) => setCompetitorUrls((current) => current.map((entry, i) => i === index ? event.target.value : entry))} placeholder={index === 0 ? "https://competitor.com/product" : "https://another-store.com/item"} />)}
+              {competitorUrls.length<4&&<button type="button" disabled={loading} onClick={()=>setCompetitorUrls([...competitorUrls,""])}>+ Add competitor</button>}
             </div>
             <button className={styles.primaryButton} type="submit" disabled={loading}>{loading ? <LoaderCircle className={styles.spin} size={16} /> : <Search size={16} />}{loading ? "Analyzing page…" : "Run product audit"}<ArrowRight size={15} /></button>
           </form>
@@ -218,6 +220,7 @@ export default function ProductIntelligenceClient({ userName, userEmail, userIma
           </div>
         </div>
 
+        {result && <Comparison product={result.product} competitors={result.competitors} checked={result.checkedAt}/>}
         {error && <div className={styles.errorBanner} role="alert"><CircleAlert size={17} />{error}</div>}
 
         {catalog.length > 0 && (
@@ -276,18 +279,6 @@ export default function ProductIntelligenceClient({ userName, userEmail, userIma
               </div>
             </div>
 
-            {result?.competitors?.length ? <section className={styles.panel + " " + styles.benchmarkPanel}>
-              <div className={styles.panelHeader}><div><span className={styles.sectionKicker}>COMPETITOR BENCHMARK</span><h2>Compare supplied product pages</h2></div><Target size={18} /></div>
-              <p className={styles.panelIntro}>These are the URLs you supplied, not a ranking of top-performing products. No sales, traffic, or market-share data was available.</p>
-              <div className={styles.benchmarkGrid}><article className={styles.benchmarkCard}><span className={styles.benchmarkLabel}>YOUR PRODUCT</span><h3>{result.product.title || "Product page"}</h3><strong>{formatPrice(result.product)}</strong><p>{result.product.description?.slice(0, 180) || "No description detected."}</p></article>
-                {result.competitors.map((competitor, index) => {
-                  const sameKnownCurrency = Boolean(result.product.currency && competitor.currency) && result.product.currency?.toUpperCase() === competitor.currency?.toUpperCase();
-                  const priceGap = sameKnownCurrency && typeof result.product.price === "number" && typeof competitor.price === "number" ? competitor.price - result.product.price : null;
-                  return <article className={styles.benchmarkCard} key={competitor.url || index}><span className={styles.benchmarkLabel}>COMPARISON {index + 1}</span><h3>{competitor.title || "Competitor page"}</h3><strong>{formatPrice(competitor)}</strong><p>{competitor.description?.slice(0, 180) || "No description detected."}</p><div className={styles.priceGap}>{priceGap === null ? "Price gap unavailable" : priceGap > 0 ? "Your product is " + (result.product.currency || "") + Math.abs(priceGap).toFixed(2) + " lower" : priceGap < 0 ? "Your product is " + (result.product.currency || "") + Math.abs(priceGap).toFixed(2) + " higher" : "Same listed price"}</div></article>;
-                })}
-              </div>
-            </section> : null}
-
             <section className={styles.disclosure}><ShieldCheck size={16} /><div><strong>What this score means</strong><p>Scores are transparent heuristics based on accessible HTML and catalog fields—not conversion predictions, search rankings, or an AI model’s judgment. Missing page fields lower the score; evidence coverage tells you how much data was detected. No changes are made to a live store.</p>{result?.checkedAt && <small>Analyzed {new Date(result.checkedAt).toLocaleString()}</small>}</div></section>
             {result?.limitations?.length ? <details className={styles.limitations}><summary>Analysis scope and limitations</summary><ul>{result.limitations.map((item) => <li key={item}>{item}</li>)}</ul></details> : null}
           </>
@@ -296,4 +287,3 @@ export default function ProductIntelligenceClient({ userName, userEmail, userIma
         </main><SiteFooter/></>
   );
 }
-
