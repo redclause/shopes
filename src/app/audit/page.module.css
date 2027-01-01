@@ -124,3 +124,6 @@
     display: none;
   }
 }
+.crawl{overflow:auto;max-height:65vh;margin-top:12px}
+.crawl td{max-width:360px}
+.reportActions button[aria-pressed=true]{color:white;background:var(--blue)}

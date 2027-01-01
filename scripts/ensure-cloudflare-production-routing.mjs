@@ -31,5 +31,14 @@ assert.match(source, /workersDev:\s*false/);
 assert.match(source, /previewUrls:\s*false/);
 assert.equal((source.match(/\bworkersDev\s*:/g) || []).length, 1);
 assert.equal((source.match(/\bpreviewUrls\s*:/g) || []).length, 1);
+// Bind the production D1 database only in the canonical Shopes build.
+if (!source.includes("SHOPES_DB:")) {
+  const binding = 'SHOPES_DB: shopesBindings.d1({id: "8f6338ed-0171-49ee-8297-a2436de4d65b", name: "shopes-workspace"}),';
+  source = 'import { bindings as shopesBindings } from "cf/config";\n' + source;
+  source = /\benv:\s*\{/.test(source)
+    ? source.replace(/\benv:\s*\{/, "$&" + binding)
+    : source.replace(shopesName, "$&\n    env: {" + binding + "},");
+}
+assert.equal((source.match(/SHOPES_DB:/g) || []).length, 1);
 fs.writeFileSync(file, source, "utf8");
 console.log("Shopes production worker name and private workers.dev routing verified.");

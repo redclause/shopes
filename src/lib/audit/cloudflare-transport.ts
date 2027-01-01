@@ -204,9 +204,10 @@ async function cloudflareFetch(target: VerifiedTarget): Promise<HttpResult> {
   return { status: response.status, headers, body: Buffer.concat(parts.map((b) => Buffer.from(b))) };
 }
 
-export async function fetchPublicHtml(input: string): Promise<{ html: string; status: number; finalUrl: string; contentType: string }> {
+export async function fetchPublicHtml(input: string, mode: "html"|"robots"|"sitemap"|"crawl"="html"): Promise<{ html: string; status: number; finalUrl: string; contentType: string }> {
   let current = input;
   for (let redirects = 0; redirects <= MAX_REDIRECTS; redirects++) {
+    if(mode!=="html" && (new URL(current).origin!==new URL(input).origin||new URL(current).search)) throw Error("Redirect outside crawl scope.");
     const target = await resolvePublicTarget(current);
     let result: HttpResult;
     try {
@@ -224,6 +225,12 @@ export async function fetchPublicHtml(input: string): Promise<{ html: string; st
       continue;
     }
     const contentType = String(result.headers["content-type"] || "").toLowerCase();
+    if (mode==="robots"||mode==="sitemap"){
+      if(result.status===404||result.status===410)return {html:"",status:result.status,finalUrl:current,contentType};
+      if(result.status!==200||!(mode==="robots"?contentType.startsWith("text/plain"):/^(application|text)\/xml|^text\/plain/.test(contentType))) throw Error("Unsupported crawl metadata.");
+      return {html:result.body.toString("utf8"),status:result.status,finalUrl:current,contentType};
+    }
+    if(mode==="crawl"&&result.status>=400)return {html:"",status:result.status,finalUrl:current,contentType};
     if (!contentType.includes("text/html") && !contentType.includes("application/xhtml+xml")) {
       throw new Error("The URL did not return an HTML page, so a technical HTML audit could not be completed.");
     }
