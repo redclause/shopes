@@ -1,5 +1,5 @@
 import {internal,rules,sitemap} from "../../../lib/crawl";
-import { productChecks, productLinks, publicCatalog } from "../../../lib/store-page";
+import { catalogPreview, productChecks, productLinks, publicCatalog } from "../../../lib/store-page";
 import { fetchPublicHtml } from "../../../lib/audit/cloudflare-transport";
 import { NextResponse } from "next/server";
 import { auth } from "../../../../auth";
@@ -125,6 +125,13 @@ export async function POST(request: Request) {
       return NextResponse.json(body.mode==="robots"?rules(file.html):sitemap(file.html,file.finalUrl),{headers:{"Cache-Control":"no-store"}});
     }
     const fetched = await fetchPublicHtml(initial.toString(),body.mode==="crawl"?"crawl":"html");
+    if(body.mode==="catalog"){
+      if(fetched.status<200||fetched.status>=300)return NextResponse.json({error:"The website returned HTTP "+fetched.status+"."},{status:422,headers:{"Cache-Control":"no-store"}});
+      const html=fetched.html.replace(/<!--[\s\S]*?-->/g,"");
+      const blocks=Array.from(html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi))
+        .filter(m=>/application\/ld\+json/i.test(attributes("<script "+m[1]+">").type||"")).map(m=>m[2]);
+      return NextResponse.json({...catalogPreview(blocks),platform:publicCatalog(html,fetched.finalUrl)}, {headers:{"Cache-Control":"no-store"}});
+    }
     const findings = auditHtml(fetched.html, fetched.status, fetched.finalUrl, body.store === true);
     if(body.mode==="crawl"){
       const html=fetched.html.replace(/<!--[\s\S]*?-->|<script\b[^>]*>[\s\S]*?<\/script\s*>/gi,"");

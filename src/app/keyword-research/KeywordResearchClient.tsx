@@ -1,4 +1,5 @@
 "use client";
+import InfoTip from "../../components/InfoTip";
 import { SiteHeader, SiteFooter } from "../../components/SiteChrome";
 
 import { QueryReport } from "../../components/Reports";
@@ -279,7 +280,11 @@ export default function KeywordResearchClient({ userName, userEmail, userImage, 
 
     <section className={styles.results} aria-live="polite">
       <div className={styles.resultsHead}>
-        <div><h2>{t("keywordResearch")}</h2><p>{generated ? (filtered.length + " suggestions · " + country + " · " + language) : "Start with a seed keyword to generate related ideas."}</p></div>
+        <div><h2>{t("keywordResearch")} <InfoTip title="Scoring methodology and limitations">      <p><strong>Specificity (0–100):</strong> based on word count (up to 65 points), phrase length (up to 20 points), and a small modifier for numeric tokens. It does not estimate search demand.</p>
+      <p><strong>Relevance (0–100):</strong> based on overlap between seed tokens and candidate phrase tokens, with a bonus when the normalized phrase contains the seed.</p>
+      <p><strong>Shopes Opportunity Score (0–100):</strong> round(0.45 × specificity + 0.40 × relevance + intent bonus). Intent bonuses are informational 8, commercial 12, transactional 10, local 7, navigational 0, unclassified 3; capped at 100. This is a prioritization heuristic, not a ranking probability or Keyword Difficulty score.</p>
+      <p><strong>Data provenance:</strong> generated phrases are labelled locally generated; imported rows retain their file label and import timestamp. Importing a dataset does not verify its origin or make it live Google data.</p>
+</InfoTip></h2><p>{generated ? (filtered.length + " suggestions · " + country + " · " + language) : "Start with a seed keyword to generate related ideas."}</p></div>
         <div className={styles.actionGroup}><button className={styles.export} onClick={() => void copyKeywords(false)} disabled={!generated || filtered.length === 0}><Copy size={15} /> Copy filtered</button><button className={styles.export} onClick={() => void copyKeywords(true)} disabled={!generated || selected.length === 0}><Copy size={15} /> Copy selected</button><button className={styles.export} onClick={saveKeywordSet} disabled={!generated}><Save size={15} /> {t("saveSetLocally")}</button><button className={styles.export} onClick={exportCsv} disabled={!generated}><Download size={15} /> {t("exportCsv")}</button></div>
       </div>
       {saveMessage && <p className={styles.fieldHelp} role="status">{saveMessage}</p>}
@@ -336,13 +341,7 @@ export default function KeywordResearchClient({ userName, userEmail, userImage, 
       </div>}
     </section></details>
 
-    <details className={styles.methodology}>
-      <summary>Scoring methodology and limitations</summary>
-      <p><strong>Specificity (0–100):</strong> based on word count (up to 65 points), phrase length (up to 20 points), and a small modifier for numeric tokens. It does not estimate search demand.</p>
-      <p><strong>Relevance (0–100):</strong> based on overlap between seed tokens and candidate phrase tokens, with a bonus when the normalized phrase contains the seed.</p>
-      <p><strong>Shopes Opportunity Score (0–100):</strong> round(0.45 × specificity + 0.40 × relevance + intent bonus). Intent bonuses are informational 8, commercial 12, transactional 10, local 7, navigational 0, unclassified 3; capped at 100. This is a prioritization heuristic, not a ranking probability or Keyword Difficulty score.</p>
-      <p><strong>Data provenance:</strong> generated phrases are labelled locally generated; imported rows retain their file label and import timestamp. Importing a dataset does not verify its origin or make it live Google data.</p>
-    </details>
+
 
     
   </main><SiteFooter/></>;

@@ -1,4 +1,5 @@
 "use client";
+import InfoTip from "./InfoTip";
 import { useConnections } from "./Connections";
 import Grid from "./DataTable";
 import { Performance, type Source } from "./Organic";
@@ -631,77 +632,186 @@ function describeProduct(
         : "Out of stock",
   ].join(" · ");
 }
+type Preview = {
+  rows: Row[];
+  found: number;
+  missing: number;
+  duplicates: number;
+  limited: boolean;
+  platform?: { origin: string; platform: string };
+};
 function PublicStore({ set }: { set: (data: Feed | null) => void }) {
-  const active = useRef(true);
-  useEffect(() => {
-    active.current = true;
-    return () => {
-      active.current = false;
-    };
-  }, []);
-  const [platform, choose] = useState("WooCommerce"),
-    [url, edit] = useState(""),
+  const [url, edit] = useState(""),
     [busy, wait] = useState(false),
-    [error, warn] = useState("");
-  async function read() {
+    [error, warn] = useState(""),
+    [preview, show] = useState<Preview>(),
+    [count, total] = useState(0);
+  const task = useRef<AbortController | null>(null);
+  const cached = useRef<
+    { address: string; time: number; result: Preview } | undefined
+  >(undefined);
+  useEffect(() => () => task.current?.abort(), []);
+  async function read(full = false) {
+    if (task.current) return;
+    const address = httpUrl(
+      url.trim().includes("://") ? url.trim() : "https://" + url.trim(),
+    );
+    if (!address || new URL(address).search) {
+      warn("Enter a public website or product URL without query parameters.");
+      return;
+    }
+    const controller = new AbortController();
+    task.current = controller;
     wait(true);
     warn("");
-    set(null);
     try {
-      const items = await storefront(url, platform);
-      if (active.current)
+      if (full && preview?.platform) {
+        const rows = await storefront(
+          preview.platform.origin,
+          preview.platform.platform,
+          controller.signal,
+        );
+        controller.signal.throwIfAborted();
         set({
-          file:
-            platform +
-            " · " +
-            new URL(url).hostname +
-            " · " +
-            new Date().toISOString(),
-          products: catalog(items),
+          products: catalog(rows),
+          file: preview.platform.platform + " · " + rows.length + " products",
         });
-    } catch (e) {
-      warn(
-        e instanceof TypeError
-          ? "Check the URL and browser access permissions. If cross-origin requests are blocked, import an export."
-          : String(e),
+        total(rows.length);
+        return;
+      }
+      let data: Preview;
+      if (
+        cached.current?.address === address &&
+        Date.now() - cached.current.time < 120000
+      )
+        data = cached.current.result;
+      else {
+        const r = await fetch("/api/audit", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ mode: "catalog", url: address }),
+          signal: AbortSignal.any([
+            controller.signal,
+            AbortSignal.timeout(25000),
+          ]),
+        });
+        const response = await r.json();
+        if (!r.ok) throw Error(response.error || "Could not read this page.");
+        data = response;
+        cached.current = { address, time: Date.now(), result: data };
+      }
+      controller.signal.throwIfAborted();
+      show(data);
+      total(data.rows.length);
+      set(
+        data.rows.length
+          ? {
+              products: catalog(data.rows),
+              file:
+                new URL(address).hostname +
+                " · " +
+                data.rows.length +
+                " on this page",
+            }
+          : null,
       );
+    } catch (e) {
+      if (!controller.signal.aborted)
+        warn(
+          full
+            ? "The store did not provide its full catalog. Page results are unchanged."
+            : e instanceof Error && !(e instanceof TypeError)
+              ? e.message
+              : "Could not read this website. Check the address or try a direct product page.",
+        );
     } finally {
-      wait(false);
+      task.current = null;
+      if (!controller.signal.aborted) wait(false);
     }
   }
   return (
     <>
-      <div className={s.tools}>
-        <label>
-          Public store API
-          <select
-            disabled={busy}
-            value={platform}
-            onChange={(e) => choose(e.target.value)}
-          >
-            <option>WooCommerce</option>
-            <option>Shopify</option>
-          </select>
-        </label>
-        <label>
-          Store URL
+      <form
+        className={s.tools}
+        onSubmit={(e) => {
+          e.preventDefault();
+          void read();
+        }}
+      >
+        <label style={{ flex: "1 1 230px", minWidth: 0 }}>
+          Website or product URL
           <input
-            type="url"
-            placeholder={
-              platform === "Shopify"
-                ? "https://name.myshopify.com"
-                : "https://store.com"
-            }
+            type="text"
+            inputMode="url"
+            placeholder="example.com or a product link"
+            maxLength={2048}
             disabled={busy}
+            required
             value={url}
-            onChange={(e) => edit(e.target.value)}
+            onChange={(e) => {
+              edit(e.target.value);
+              set(null);
+              warn("");
+              show(undefined);
+              total(0);
+            }}
           />
         </label>
-        <button disabled={busy || !url} onClick={read}>
+        <button type="submit" disabled={busy || !url.trim()}>
           {busy ? "Reading…" : "Read public catalog"}
         </button>
-      </div>
+        <InfoTip title="Website coverage">
+          <p>
+            Works with custom websites and any CMS. Reads up to 100 unique
+            products from this page’s public Product JSON-LD. Comparison
+            requires matching SKUs, product IDs or GTINs.
+          </p>
+          <p>
+            On supported stores you can request more listings separately. A
+            public API may restrict access.
+          </p>
+        </InfoTip>
+      </form>
       {error && <p role="alert">{error}</p>}
+      {preview && (
+        <div role="status">
+          {preview.platform && (
+            <div className="line">
+              <strong>{preview.platform.platform} detected</strong>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => void read(true)}
+              >
+                Read store API
+              </button>
+            </div>
+          )}
+          {count > 0 ? (
+            <p>{count} products ready to compare.</p>
+          ) : (
+            <p>
+              {preview.found
+                ? "Products found, but no shared SKU, GTIN or product ID is available."
+                : "No structured product listings found on this page. Try a direct product URL."}{" "}
+              <a
+                href={"/audit?mode=page&url=" + encodeURIComponent(url.trim())}
+              >
+                Open page audit →
+              </a>
+            </p>
+          )}
+          {preview.limited && (
+            <p>Showing the first 100 unique products on this page.</p>
+          )}
+          {!!(preview.missing + preview.duplicates) && (
+            <p>
+              Skipped on this page · {preview.missing} missing identifiers ·{" "}
+              {preview.duplicates} duplicate IDs
+            </p>
+          )}
+        </div>
+      )}
     </>
   );
 }
@@ -839,7 +949,7 @@ function ListingCheck({
 
 export function ChannelReport() {
   const [auditOnly, setAuditOnly] = useState(true);
-  const [live, toggle] = useState(false);
+  const [live, toggle] = useState(true);
   const [a, first] = useState<Feed | null>(null),
     [b, second] = useState<Feed | null>(null),
     [channel, select] = useState(channels[3]),
@@ -851,24 +961,24 @@ export function ChannelReport() {
   );
   return (
     <section className={s.panel}>
-      <h2>Compare listings by SKU or ID</h2>
-      <details>
-        <summary>Supported formats and limits</summary>
-        <p>
-          Upload just a channel export to check titles, prices and stock. Live
-          catalog checks appear separately for configured merchant accounts.
-        </p>
-        <p>
-          Compare a store with a channel export by shared SKU or ID. CSV, TSV,
-          flat JSON or RSS/Atom product feeds · 5 MB and 25,000 rows per file.
-          Use the same identifier in both exports. Public reads require browser
-          access and cover up to 10 pages. No background sync.
-        </p>
-        <p>
-          Columns: SKU, title, price, currency, availability. Use decimal points
-          and ISO currency codes. Changing a currency clears that upload.
-        </p>
-      </details>
+      <h2>
+        Compare listings by SKU or ID{" "}
+        <InfoTip title="Supported formats and limits">
+          <p>
+            Use CSV, TSV, flat JSON or RSS/Atom feeds. Each file can contain up
+            to 25,000 rows and 5 MB.
+          </p>
+          <p>
+            Match listings using the same SKU or ID. Include title, price,
+            currency and availability. Use decimal points and ISO currency
+            codes. Changing currency clears the upload.
+          </p>
+          <p>
+            Optional store API reads cover up to 10 pages. There is no
+            background sync.
+          </p>
+        </InfoTip>
+      </h2>
       <div className={s.tools}>
         <button
           onClick={() => {
@@ -883,6 +993,18 @@ export function ChannelReport() {
         <PublicStore set={first} />
       ) : (
         <FeedInput label="Store" update={first} />
+      )}
+      {live && a && (
+        <Grid
+          name="public-products"
+          columns={["SKU or ID", "Product", "Price", "Availability"]}
+          rows={[...a.products].map(([id, p]) => [
+            id,
+            p.title || "N/A",
+            p.price ? p.price.amount + " " + p.price.code : "N/A",
+            p.stock === null ? "N/A" : p.stock ? "In stock" : "Out of stock",
+          ])}
+        />
       )}
       <label>
         Compare with
