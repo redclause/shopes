@@ -118,3 +118,26 @@ test("history strips query parameters from destinations, rejects other domains",
     observation("links", { pages: [page] }, "https://wrong.com"),
   );
 });
+
+test("temporary provider outages do not require renewed consent", async (t) => {
+  const { store } = fixture();
+  const client = connection(store, "owner", "ads");
+  let calls = 0;
+  t.mock.method(globalThis, "fetch", async () => {
+    if (++calls === 2)
+      return Response.json(
+        { error: "temporarily_unavailable" },
+        { status: 503 },
+      );
+    return Response.json({
+      scope: permissions.ads,
+      refresh_token: "temporary",
+      access_token: "access",
+      expires_in: 60,
+    });
+  });
+  await client.connect("test", "https://shopes.online");
+  await assert.rejects(client.get(), /Retry/);
+  assert.equal(await client.active(), true);
+  assert.equal(await client.get(), "access");
+});

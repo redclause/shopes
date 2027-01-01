@@ -201,3 +201,25 @@ test("account listing does not send tokens cross-site or leak Google errors",asy
  const result=await handlePlan(req({action:"accounts"}),true,allow);
  assert.doesNotMatch(await result.text(),/private error|ephemeral/);
 });
+
+test("planner uses saved access for discovery and ideas without rebuilding the incoming request",async t=>{
+ const calls=[];
+ t.mock.method(globalThis,"fetch",async (url,init)=>{
+   calls.push(init.headers.Authorization);
+   if(url.endsWith(":listAccessibleCustomers"))return Response.json({resourceNames:["customers/1234567890"]});
+   if(url.endsWith(":generateKeywordIdeas"))return Response.json({results:[]});
+   return Response.json({results:[{customer:{manager:false,status:"ENABLED",currencyCode:"USD"}}]});
+ });
+ const saved=async()=>"saved-token";
+ for(const data of [{action:"accounts"},input]){
+   const request=req(data);
+   request.headers.delete("authorization");
+   const response=await handlePlan(request,true,allow,saved);
+   assert.equal(response.status,200);
+   assert.equal(request.headers.has("authorization"),false);
+   assert.doesNotMatch(await response.text(),/saved-token/);
+ }
+ assert.deepEqual(calls,Array(4).fill("Bearer saved-token"));
+ await assert.rejects(handlePlan(req(),true,allow,async()=>{throw Error("Retry")}),/Retry/);
+ assert.equal(calls.length,4);
+});
