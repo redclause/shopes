@@ -29,10 +29,11 @@ async function call(action: string, service?: Service, code?: string) {
   if (!r.ok) throw Error(d.message || "Could not load connections.");
   return d;
 }
-export function useConnections() {
+export function useConnections(enabled=true) {
   const [status, set] = useState<Status | null>(null),
     [error, warn] = useState("");
   useEffect(() => {
+    if(!enabled){set(null);return;}
     let active = true;
     function reload() {
       call("status")
@@ -52,7 +53,7 @@ export function useConnections() {
       active = false;
       window.removeEventListener("connections:update", reload);
     };
-  }, []);
+  }, [enabled]);
   return { status, error };
 }
 export function Connections() {
@@ -143,7 +144,7 @@ export function Connections() {
             <p>
               {s === "search"
                 ? "Read search performance and accessible properties."
-                : "Campaign keyword planning. Google requests management permission. Shopes only reads advertiser details and keyword ideas."}
+                : "Shopes Discover. Google requests management permission. Shopes only reads advertiser details and keyword ideas."}
             </p>
           </div>
           <span className={status?.[s] ? "gain" : ""}>

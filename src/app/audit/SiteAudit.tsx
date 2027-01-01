@@ -1,5 +1,10 @@
 "use client";
-import DataTable from "../../components/DataTable";
+import {
+  type Finding,
+  recommendation,
+  severity,
+} from "../../lib/audit-guidance";
+import DataTable, { Drawer, exportCSV } from "../../components/DataTable";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { duplicates, internal, permitted } from "../../lib/crawl";
 import { score, type AuditRow } from "../../lib/workspace";
@@ -7,7 +12,7 @@ import { SaveReport } from "../../components/AccountProjects";
 import s from "./page.module.css";
 type Meta = { deny: string[]; maps: string[] };
 type MapData = { index: boolean; links: string[] };
-type Fetched = { row: AuditRow; links: string[] };
+type Fetched = { row: AuditRow; links: string[]; problems: Finding[] };
 async function read<T>(
   url: string,
   mode: string,
@@ -94,7 +99,10 @@ export default function SiteAudit({
   url: string;
   edit: (url: string) => void;
 }) {
-  const [limit, size] = useState(25),
+  const findings = useRef(new Map<string, Finding[]>());
+  const [detail, inspect] = useState<{ url: string; status: string }>();
+  const [issue, focus] = useState("");
+  const [limit, size] = useState(10),
     [busy, wait] = useState(false),
     [message, say] = useState(""),
     [rows, set] = useState<AuditRow[]>([]),
@@ -106,6 +114,9 @@ export default function SiteAudit({
     const controller = new AbortController();
     task.current = controller;
     const signal = controller.signal;
+    findings.current.clear();
+    inspect(undefined);
+    focus("");
     set([]);
     remember("");
     change("All");
@@ -136,6 +147,7 @@ export default function SiteAudit({
       let tried = 0,
         found = 0;
       for (const file of files) {
+        if (limit === 1 || queue.size >= limit) break;
         if (++tried > 5 || signal.aborted) break;
         if (!permitted(file, deny)) continue;
         try {
@@ -156,7 +168,12 @@ export default function SiteAudit({
         visited.add(link);
         say("Checking " + visited.size + " of up to " + limit + " · " + link);
         try {
-          const { row, links } = await read<Fetched>(link, "crawl", signal);
+          const { row, links, problems } = await read<Fetched>(
+            link,
+            "crawl",
+            signal,
+          );
+          findings.current.set(row.url, problems || []);
           results.push({ ...row, from: from === "sitemap" ? "" : from });
           for (const next of links) {
             add(next, link);
@@ -204,9 +221,53 @@ export default function SiteAudit({
   const groups = {
     All: report,
     "Broken URLs": report.filter((r) => r.status >= 400),
+    Errors: report.filter((r) => r.errors),
+    Warnings: report.filter((r) => r.warnings),
     Duplicates: report.filter((r) => r.issues.includes("Duplicate ")),
     "Needs review": report.filter((r) => r.errors + r.warnings > 0),
   };
+  const byPage = useMemo(
+    () =>
+      new Map(
+        report.map((row) => {
+          const items = [...(findings.current.get(row.url) || [])];
+          for (const field of ["title", "description"] as const) {
+            if (row.issues.includes("Duplicate " + field))
+              items.push({
+                id: "duplicate-" + field,
+                title: "Duplicate " + field,
+                status: "warning",
+                detail: row[field],
+              });
+          }
+          return [row.url, items] as const;
+        }),
+      ),
+    [report],
+  );
+  const selected = report.find((r) => r.url === detail?.url);
+  const counts = new Map<string, { name: string; count: number }>();
+  for (const items of byPage.values())
+    for (const item of items)
+      counts.set(item.id, {
+        name: item.title,
+        count: (counts.get(item.id)?.count || 0) + 1,
+      });
+  const shown = groups[filter as keyof typeof groups].filter(
+    (r) => !issue || byPage.get(r.url)?.some((f) => f.id === issue),
+  );
+  function review(row: AuditRow, status: string, label: string | number) {
+    return (
+      <button
+        type="button"
+        className="issueBtn"
+        aria-label={"View " + status + " · " + row.url}
+        onClick={() => inspect({ url: row.url, status })}
+      >
+        {label}
+      </button>
+    );
+  }
   return (
     <section className={s.formCard}>
       <form
@@ -232,9 +293,9 @@ export default function SiteAudit({
             disabled={busy}
             onChange={(e) => size(Number(e.target.value))}
           >
-            {[10, 25, 50, 100].map((n) => (
+            {[1, 5, 10, 25, 50, 100].map((n) => (
               <option value={n} key={n}>
-                {n} pages
+                {n} {n === 1 ? "page" : "pages"}
               </option>
             ))}
           </select>
@@ -279,13 +340,169 @@ export default function SiteAudit({
               <button
                 key={name}
                 aria-pressed={name === filter}
-                onClick={() => change(name)}
+                onClick={() => {
+                  change(name);
+                  focus("");
+                }}
               >
                 {name} ({list.length})
               </button>
             ))}
           </div>
-          <DataTable columns={["Page","HTTP","Priority","Errors","Warnings","Findings","Linked from","Next action"]} rows={groups[filter as keyof typeof groups].map(r=>[r.url,r.status,r.errors?"High":r.warnings?"Review":"Clear",r.errors,r.warnings,r.issues||"—",r.from||"—",<a key="action" target="_blank" rel="noreferrer" href={"/audit?url="+encodeURIComponent(r.url)}>{r.status>=400?"Repair link":r.issues.includes("Duplicate")?"Rewrite duplicates":"Inspect page"} ↗</a>])}/>
+          <div className="line">
+            <select
+              aria-label="Filter by finding"
+              value={issue}
+              onChange={(e) => {
+                change("All");
+                focus(e.target.value);
+              }}
+            >
+              <option value="">All findings</option>
+              {[...counts]
+                .sort((a, b) => b[1].count - a[1].count)
+                .map(([id, v]) => (
+                  <option value={id} key={id}>
+                    {v.name} ({v.count})
+                  </option>
+                ))}
+            </select>
+            <button
+              type="button"
+              disabled={!counts.size}
+              onClick={() =>
+                exportCSV("audit-findings", [
+                  [
+                    "Page",
+                    "Status",
+                    "Priority",
+                    "Finding",
+                    "Evidence",
+                    "Recommendation",
+                  ],
+                  ...shown.flatMap((r) =>
+                    byPage
+                      .get(r.url)!
+                      .filter((f) =>
+                        issue
+                          ? f.id === issue
+                          : filter === "Warnings"
+                            ? f.status === "warning"
+                            : filter === "Errors"
+                              ? f.status === "error"
+                              : filter === "Duplicates"
+                                ? f.id.startsWith("duplicate-")
+                                : true,
+                      )
+                      .map((f) => [
+                        r.url,
+                        f.status,
+                        severity(f),
+                        f.title,
+                        f.detail,
+                        recommendation(f),
+                      ]),
+                  ),
+                ])
+              }
+            >
+              Export findings
+            </button>
+          </div>
+          <DataTable
+            columns={[
+              "Page",
+              "Errors",
+              "Warnings",
+              "Findings",
+              "HTTP",
+              "Priority",
+              "Linked from",
+              "Details",
+            ]}
+            rows={shown.map((r) => [
+              r.url,
+              r.errors ? review(r, "error", r.errors) : 0,
+              r.warnings ? review(r, "warning", r.warnings) : 0,
+              r.issues ? review(r, "all", r.issues) : "—",
+              r.status,
+              r.errors ? "High" : r.warnings ? "Review" : "Clear",
+              r.from || "—",
+              review(r, "all", "View details"),
+            ])}
+          />
+          {detail && selected && (
+            <Drawer title="Page findings" close={() => inspect(undefined)}>
+              <p style={{ overflowWrap: "anywhere" }}>{selected.url}</p>
+              <p>
+                HTTP {selected.status} · {selected.passed} checks passed
+              </p>
+              <div className="line">
+                {["all", "error", "warning"].map((status, i) => (
+                  <button
+                    key={status}
+                    aria-pressed={detail.status === status}
+                    onClick={() => inspect({ ...detail, status })}
+                  >
+                    {
+                      [
+                        "All findings",
+                        "Errors · " + selected.errors,
+                        "Warnings · " + selected.warnings,
+                      ][i]
+                    }
+                  </button>
+                ))}
+              </div>
+              {byPage
+                .get(selected.url)!
+                .filter(
+                  (f) => detail.status === "all" || f.status === detail.status,
+                )
+                .map((f) => (
+                  <article
+                    key={f.id}
+                    className="paper"
+                    style={{ overflowWrap: "anywhere" }}
+                  >
+                    <strong>{f.title}</strong>
+                    <p>
+                      {f.status} · {severity(f)} priority
+                    </p>
+                    <p>{f.detail}</p>
+                    <h3>How to fix</h3>
+                    <p>{recommendation(f)}</p>
+                    {f.id.startsWith("duplicate-") && (
+                      <details>
+                        <summary>Other affected URLs</summary>
+                        {report
+                          .filter(
+                            (r) =>
+                              r.url !== selected.url &&
+                              r.status === 200 &&
+                              (["title", "description"] as const).some(
+                                (k) =>
+                                  f.id === "duplicate-" + k &&
+                                  r[k].trim().toLowerCase() ===
+                                    selected[k].trim().toLowerCase(),
+                              ),
+                          )
+                          .map((r) => (
+                            <p key={r.url}>{r.url}</p>
+                          ))}
+                      </details>
+                    )}
+                  </article>
+                ))}
+              {((!selected.errors &&
+                detail.status !== "warning" &&
+                !selected.warnings) ||
+                (detail.status === "error" && !selected.errors) ||
+                (detail.status === "warning" && !selected.warnings)) && (
+                <p>No matching findings.</p>
+              )}
+            </Drawer>
+          )}
         </>
       )}
     </section>

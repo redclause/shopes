@@ -142,7 +142,8 @@ export async function POST(request: Request) {
       warnings:good?findings.filter(f=>f.status==="warning").length:0,
       errors:good?findings.filter(f=>f.status==="error").length:1,
       issues:good?findings.filter(f=>f.status!=="pass").map(f=>f.title).join(", ").slice(0,500):"HTTP "+fetched.status};
-      return NextResponse.json({row,links:good?[...links]:[]},{headers:{"Cache-Control":"no-store"}});
+      const problems=good?findings.filter(f=>f.status!=="pass"):[{id:"http-status",title:"HTTP response",status:"error",detail:"HTTP "+fetched.status}];
+      return NextResponse.json({row,problems,links:good?[...links]:[]},{headers:{"Cache-Control":"no-store"}});
     }
     const productPages = body.store === true && fetched.status === 200
       ? productLinks((fetched.html.replace(/<!--[\s\S]*?-->|<script\b[^>]*>[\s\S]*?<\/script\s*>/gi, "").match(/<a\b[^>]*>/gi) || []).map(tag => attributes(tag).href), fetched.finalUrl)

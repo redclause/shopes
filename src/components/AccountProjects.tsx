@@ -8,6 +8,7 @@ import {
   type QueryRow,
   type AuditRow,
 } from "../lib/workspace";
+import {useScope} from "./Scope";
 import s from "./AccountProjects.module.css";
 export async function api<T>(body?: unknown, query = ""): Promise<T> {
   const res = await fetch("/api/workspace" + query, {
@@ -26,25 +27,10 @@ export async function api<T>(body?: unknown, query = ""): Promise<T> {
 }
 const error = (e: unknown) =>
   e instanceof Error ? e.message : "Request failed.";
-function useProjects() {
-  const [projects, set] = useState<Project[]>([]),
-    [notice, warn] = useState(""),
-    [ready, done] = useState(false);
-  async function reload() {
-    try {
-      set(await api<Project[]>());
-      warn("");
-      done(true);
-    } catch (e) {
-      warn(error(e));
-    }
-  }
-  useEffect(() => {
-    void reload();
-    window.addEventListener("projects:update", reload);
-    return () => window.removeEventListener("projects:update", reload);
-  }, []);
-  return { projects, notice, ready, reload };
+function useProjects(){
+  const {state:{projects,projectError,ready}}=useScope();
+  async function reload(){window.dispatchEvent(new Event("projects:update"))}
+  return {projects,notice:projectError||"",ready,reload};
 }
 function Notice({ text }: { text: string }) {
   return (

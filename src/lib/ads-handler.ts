@@ -14,7 +14,7 @@ export async function handlePlan(
   authorized: () => Promise<boolean>,
   savedAccess?: () => Promise<string>,
 ) {
-  if (!enabled) return failure(404, "Campaign planning is unavailable.");
+  if (!enabled) return failure(404, "Shopes Discover is unavailable.");
   if (
     request.headers.get("origin") !== new URL(request.url).origin ||
     request.headers.get("content-type")?.split(";")[0] !== "application/json"
@@ -71,7 +71,7 @@ export async function handlePlan(
       body: JSON.stringify(data),
     });
     if (result.status >= 300 && result.status < 400) {
-      throw failure(502, "Google Ads redirect blocked.");
+      throw failure(502, "Provider redirect blocked.");
     }
     if (!result.ok) {
       const errors: Record<number, string> = {

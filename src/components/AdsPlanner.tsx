@@ -7,10 +7,10 @@ import {
   type Plan,
   type PlanInput,
 } from "../lib/ads-planner";
-import DataTable from "./DataTable";
+import DiscoverResults from "./DiscoverResults";
 import s from "./Reports.module.css";
 
-export function AdsPlanner() {
+export function AdsPlanner({ research }: { research?: string[] }) {
   const [accounts, setAccounts] = useState<
     { customer: string; manager: string; name: string }[]
   >([]);
@@ -20,10 +20,8 @@ export function AdsPlanner() {
   const [connected, connect] = useState(false),
     [busy, wait] = useState(false),
     [error, warn] = useState("");
-  const [filter, search] = useState(""),
-    [order, sort] = useState("volume");
-  const [plan, show] = useState<Plan | null>(null),
-    [chosen, pick] = useState<string[]>([]);
+  const [plan, show] = useState<Plan | null>(null);
+  const field = useRef<HTMLTextAreaElement>(null);
   const [input, edit] = useState<PlanInput>({
     customer: "",
     manager: "",
@@ -38,11 +36,14 @@ export function AdsPlanner() {
     },
     [],
   );
+  useEffect(() => {
+    if (!research) return;
+    edit((old) => ({ ...old, seed: research.join("\n"), url: "" }));
+    show(null);
+  }, [research]);
   function change(key: keyof PlanInput, value: string) {
     edit((old) => ({ ...old, [key]: value }));
     show(null);
-    search("");
-    pick([]);
     warn("");
   }
   function consent() {
@@ -92,8 +93,6 @@ export function AdsPlanner() {
     const id = ++current.current;
     warn("");
     show(null);
-    search("");
-    pick([]);
     try {
       planRequest(input);
     } catch (e) {
@@ -128,25 +127,10 @@ export function AdsPlanner() {
       if (id === current.current) wait(false);
     }
   }
-  const ideas = (plan?.rows || [])
-    .filter((r) =>
-      r.keyword.toLowerCase().includes(filter.trim().toLowerCase()),
-    )
-    .sort((a, b) =>
-      order === "name"
-        ? a.keyword.localeCompare(b.keyword)
-        : order === "cpc"
-          ? (b.cpc ?? -1) - (a.cpc ?? -1)
-          : (b.volume ?? -1) - (a.volume ?? -1),
-    );
-  const price = (value: number | null) =>
-    value === null
-      ? "N/A"
-      : value.toLocaleString("en-US", { maximumFractionDigits: 6 });
   return (
     <section className={s.panel}>
       <div className="line">
-        <h2>Campaign keyword planner</h2>
+        <h2>Shopes Discover</h2>
         <span className="push" />
         <a href="/dashboard#integrations">Manage connection</a>
       </div>
@@ -159,10 +143,11 @@ export function AdsPlanner() {
           }}
         >
           <fieldset
+            className="kwSearch"
             disabled={busy}
             style={{ border: 0, padding: 0, minWidth: 0 }}
           >
-            <div className={s.tools}>
+            <div className="kwTarget">
               {accounts.length > 1 ? (
                 <label>
                   Advertiser account
@@ -185,11 +170,7 @@ export function AdsPlanner() {
                     ))}
                   </select>
                 </label>
-              ) : (
-                <span>
-                  {accounts[0]?.name} · …{input.customer.slice(-4)}
-                </span>
-              )}
+              ) : null}
               {partial && <p>Some accounts could not be listed.</p>}
               <label>
                 Target country
@@ -205,7 +186,7 @@ export function AdsPlanner() {
                 </select>
               </label>
               <label>
-                Ad language
+                Language
                 <select
                   value={input.language}
                   onChange={(e) => change("language", e.target.value)}
@@ -219,15 +200,18 @@ export function AdsPlanner() {
               </label>
             </div>
             <label>
-              Products or services (up to 20, comma separated)
-              <input
+              Keywords
+              <textarea
+                ref={field}
+                rows={1}
+                placeholder="Up to 20 phrases, separated by commas or new lines"
                 value={input.seed}
                 maxLength={1800}
                 onChange={(e) => change("seed", e.target.value)}
               />
             </label>
             <label>
-              Public landing page (optional with phrases)
+              Public URL (optional)
               <input
                 type="url"
                 placeholder="https://store.example/shoes"
@@ -236,106 +220,29 @@ export function AdsPlanner() {
                 onChange={(e) => change("url", e.target.value)}
               />
             </label>
-            <p>
-              Only submit public product information. Leave out customer details
-              and tracking parameters.
-            </p>
-            <button>Find campaign keywords</button>
+
+            <button>Find keywords</button>
           </fieldset>
         </form>
       )}
-      {busy && <p role="status">Waiting for advertiser…</p>}
+      {busy && <p role="status">Loading Discover…</p>}
       {error && <p role="alert">{error}</p>}
-      {plan && (
-        <>
-          <p>
-            {plan.checkedAt} · Campaign estimates · up to 100 ideas. Monthly
-            searches are estimates. Competition refers to advertisers.
-            Top-of-page bids are historical estimates in {plan.currency}.
-          </p>
-          {!plan.rows.length ? (
-            <p>No ideas returned. Try another phrase or market.</p>
-          ) : (
-            <>
-              <div className={s.tools}>
-                <label>
-                  Filter ideas
-                  <input
-                    type="search"
-                    value={filter}
-                    onChange={(e) => search(e.target.value)}
-                  />
-                </label>
-                <label>
-                  Sort by
-                  <select value={order} onChange={(e) => sort(e.target.value)}>
-                    <option value="volume">Monthly searches</option>
-                    <option value="cpc">Average CPC</option>
-                    <option value="name">Keyword</option>
-                  </select>
-                </label>
-                <span>{ideas.length} ideas</span>
-              </div>
-              <DataTable
-                name="campaign-ideas"
-                columns={[
-                  "Keyword",
-                  "Add",
-                  "Monthly volume",
-                  "Ad competition",
-                  "CPC (" + plan.currency + ")",
-                  "Low bid",
-                  "High bid",
-                  "Monthly history",
-                ]}
-                rows={ideas.map((r) => [
-                  r.keyword,
-                  <input
-                    key="add"
-                    type="checkbox"
-                    aria-label={"Add " + r.keyword}
-                    checked={chosen.includes(r.keyword)}
-                    onChange={(e) =>
-                      pick(
-                        e.target.checked
-                          ? [...chosen, r.keyword]
-                          : chosen.filter((k) => k !== r.keyword),
-                      )
-                    }
-                  />,
-                  r.volume ?? "N/A",
-                  r.competition ?? "N/A",
-                  price(r.cpc),
-                  price(r.low),
-                  price(r.high),
-                  r.history.length ? (
-                    <details key="history">
-                      <summary>By month</summary>
-                      {r.history.map((h) => (
-                        <p key={h.date}>
-                          {h.date} · {h.searches ?? "N/A"}
-                        </p>
-                      ))}
-                    </details>
-                  ) : (
-                    "N/A"
-                  ),
-                ])}
-              />
-              {chosen.length > 0 && (
-                <label>
-                  Campaign shortlist ({chosen.length})
-                  <textarea
-                    readOnly
-                    onFocus={(e) => e.target.select()}
-                    value={chosen.join("\n")}
-                  />
-                </label>
-              )}
-            </>
-          )}
-        </>
-      )}
+      {plan &&
+        (plan.rows.length ? (
+          <DiscoverResults
+            plan={plan}
+            seed={input.seed}
+            reuse={(keys) => {
+              edit((old) => ({ ...old, seed: keys.join("\n"), url: "" }));
+              show(null);
+              warn("");
+              field.current?.focus();
+              field.current?.scrollIntoView({ block: "center" });
+            }}
+          />
+        ) : (
+          <p>No ideas returned. Try another phrase or market.</p>
+        ))}
     </section>
   );
 }

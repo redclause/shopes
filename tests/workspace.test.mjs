@@ -209,3 +209,16 @@ test("observation history and deletion respect project ownership",async()=>{
  await call("a",{action:"deleteProject",project});
  assert.equal((await call("a",undefined,suffix)).data.events.length,0);
 });
+
+test("keyword library deduplicates additions and isolates projects and owners",async()=>{
+ const call=storage(), project=(await call("a",create)).data.id;
+ const id=(await call("a",{action:"observe",project,kind:"list",data:{name:"Ideas",keywords:["blue"]}})).data.id;
+ const change={action:"appendList",project,id,keywords:["blue","red"]};
+ assert.equal((await call("b",change)).status,404);
+ assert.equal((await call("a",{...change,project:"wrong"})).status,404);
+ assert.equal((await call("a",change)).status,200);
+ const path="?view=lists&project="+project;
+ assert.deepEqual((await call("b",undefined,path)).data,[]);
+ assert.deepEqual(JSON.parse((await call("a",undefined,path)).data[0].payload).keywords,["blue","red"]);
+ assert.equal((await call("a",{...change,keywords:Array.from({length:250},(_,i)=>String(i))})).status,400);
+});

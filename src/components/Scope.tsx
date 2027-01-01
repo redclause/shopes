@@ -40,6 +40,7 @@ export const tools = [
   ["/dashboard#rank", "Rank Tracker"],
 ];
 type State = {
+  projectError?:string;
   projects: Project[];
   project?: Project;
   country: string;
@@ -94,7 +95,7 @@ export function Scope({ children }: { children: ReactNode }) {
     function load() {
       const n = ++seq;
       fetch("/api/workspace", { cache: "no-store" })
-        .then((r) => (r.ok ? r.json() : []))
+        .then(async r=>{const response=await r.json();if(!r.ok)throw Error(response.error||"Unable to load projects.");return response})
         .then((projects: Project[]) => {
           if (!alive || seq !== n) return;
           const id = sessionStorage.getItem("shopes:project");
@@ -105,14 +106,14 @@ export function Scope({ children }: { children: ReactNode }) {
             if (raw) domain = projectUrl(raw);
           } catch {}
           update({
-            projects,
+            projects,projectError:"",
             project: raw ? projects.find((p) => p.origin === domain) : project,
             domain,
             ready: true,
           });
         })
-        .catch(() => {
-          if (alive) update({ ready: true });
+        .catch((e) => {
+          if (alive&&seq===n) update({ ready:true, projects:[],project:undefined,projectError:e.message });
         });
     }
     route();
@@ -162,7 +163,8 @@ const side: Record<string, string[][]> = {
   "/dashboard": workspace,
   "/keyword-research": [
     ["#organic", "Organic keywords"],
-    ["#ads", "Campaign ideas"],
+    ["#discover", "Shopes Discover"],
+    ["#library", "Keyword Library"],
     ["#ideas", "Keyword groups"],
     ["/dashboard#rank", "Rank Tracker"],
   ],
@@ -199,7 +201,7 @@ export function Controls({ active }: { active: string }) {
     active === "/dashboard"
       ? "#" + (hash || "overview")
       : hash
-        ? "#" + hash
+        ? hash==="ads"?"#discover":"#" + hash
         : links[0][0];
   return (
     <>

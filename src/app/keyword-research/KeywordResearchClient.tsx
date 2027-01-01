@@ -283,7 +283,7 @@ export default function KeywordResearchClient({ userName, userEmail, userImage, 
         <div className={styles.actionGroup}><button className={styles.export} onClick={() => void copyKeywords(false)} disabled={!generated || filtered.length === 0}><Copy size={15} /> Copy filtered</button><button className={styles.export} onClick={() => void copyKeywords(true)} disabled={!generated || selected.length === 0}><Copy size={15} /> Copy selected</button><button className={styles.export} onClick={saveKeywordSet} disabled={!generated}><Save size={15} /> {t("saveSetLocally")}</button><button className={styles.export} onClick={exportCsv} disabled={!generated}><Download size={15} /> {t("exportCsv")}</button></div>
       </div>
       {saveMessage && <p className={styles.fieldHelp} role="status">{saveMessage}</p>}
-      <div className={styles.sourceNote}><Target size={17} /><div><strong>Source: Shopes local algorithms</strong><p>Opportunity and relevance are transparent heuristics. Modelled CPC is a broad, low-confidence range based on estimated intent—not Google Ads bids or measured keyword data. Verified search volume, competition metrics, and live SERP data are unavailable unless you import a dataset.</p></div></div>
+      <div className={styles.sourceNote}><Target size={17} /><div><strong>Source: Shopes local algorithms</strong><p>Opportunity and relevance are transparent heuristics. Modelled CPC is a broad, low-confidence range based on estimated intent. It does not represent measured bids. Verified search volume, competition metrics, and live SERP data are unavailable unless you import a dataset.</p></div></div>
 
       {generated && <section className={styles.aiPanel} aria-labelledby="smollm-keywords-title">
         <div className={styles.aiPanelHead}>
@@ -322,6 +322,7 @@ export default function KeywordResearchClient({ userName, userEmail, userImage, 
     </section>
 
     </details>
+    <details><summary>Import search results</summary>
     <section className={styles.results} aria-labelledby="serp-import-title">
       <div className={styles.resultsHead}><div><h2 id="serp-import-title">Analyze your own SERP dataset</h2><p>Import legitimate search-result data that you already have permission to use.</p></div>{dataset.length > 0 && <button className={styles.export} onClick={exportDataset}><Download size={15} /> Export dataset</button>}</div>
       <div className={styles.sourceNote}><FileUp size={17} /><div><strong>Local import only · No scraping or network requests</strong><p>Accepted formats: CSV or JSON, up to 2 MB and 5,000 valid rows. Include keyword/query and URL/link fields; optional columns include title, description/snippet, and rank/position.</p></div></div>
@@ -333,7 +334,7 @@ export default function KeywordResearchClient({ userName, userEmail, userImage, 
         <h3>Domains appearing most often across imported results</h3>
         <div className={styles.tableWrap}><table><thead><tr><th>Domain</th><th>Occurrences</th><th>Keyword overlap</th><th>Average rank</th></tr></thead><tbody>{domainOverlap.slice(0, 20).map((item) => <tr key={item.domain}><td className={styles.keyword}>{item.domain}</td><td>{item.occurrences}</td><td>{item.keywords.length}</td><td>{item.averageRank ?? "Not supplied"}</td></tr>)}</tbody></table></div>
       </div>}
-    </section>
+    </section></details>
 
     <details className={styles.methodology}>
       <summary>Scoring methodology and limitations</summary>

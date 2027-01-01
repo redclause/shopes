@@ -115,10 +115,12 @@ export default function DataTable({
   columns,
   rows,
   bulk,
+  selectionState,
   name,
 }: {
   columns: string[];
   rows: Entry[];
+  selectionState?: { keys: string[]; set: (keys: string[]) => void };
   bulk?: (keys: string[]) => void;
   name?: string;
 }) {
@@ -194,9 +196,26 @@ export default function DataTable({
   const start = page * limit < filtered.length ? page * limit : 0,
     shown = filtered.slice(start, start + limit);
   const ids = columns.map((_, i) => i).filter((i) => !hidden.includes(i));
-  const selection = filtered.filter((r) => chosen.has(r.id));
-  const all = shown.length > 0 && shown.every((r) => chosen.has(r.id));
+  const checked = selectionState
+    ? new Set(
+        data
+          .filter((r) => selectionState.keys.includes(r.text[0]))
+          .map((r) => r.id),
+      )
+    : chosen;
+  const selection = filtered.filter((r) => checked.has(r.id));
+  const all = shown.length > 0 && shown.every((r) => checked.has(r.id));
   function toggle(ids: number[], on: boolean) {
+    if (selectionState) {
+      const keys = new Set(selectionState.keys);
+      for (const i of ids) {
+        const key = data[i].text[0];
+        if (on) keys.add(key);
+        else keys.delete(key);
+      }
+      selectionState.set([...keys]);
+      return;
+    }
     const next = new Set(chosen);
     for (const i of ids)
       if (on) next.add(i);
@@ -289,7 +308,8 @@ export default function DataTable({
             ])
           }
         >
-          <Download size={14} /> CSV {selection.length || ""}
+          <Download size={14} /> {selectionState ? "Report CSV" : "CSV"}{" "}
+          {selection.length || ""}
         </button>
         {bulk && (
           <button
@@ -389,12 +409,12 @@ export default function DataTable({
           </thead>
           <tbody>
             {shown.map((r) => (
-              <tr key={r.id} aria-selected={chosen.has(r.id)}>
+              <tr key={r.id} aria-selected={checked.has(r.id)}>
                 <td>
                   <input
                     type="checkbox"
                     aria-label={"Select row " + (r.id + 1)}
-                    checked={chosen.has(r.id)}
+                    checked={checked.has(r.id)}
                     onChange={(e) => toggle([r.id], e.target.checked)}
                   />
                 </td>
