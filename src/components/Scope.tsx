@@ -154,6 +154,8 @@ const workspace = [
   ["#overview", "Overview"],
   ["#projects", "Projects"],
   ["#search", "Search Console"],
+  ["#brand","Brand Radar"],
+  ["#ai","Generative AI"],
   ["#explorer", "Site Explorer"],
   ["#rank", "Rank Tracker"],
   ["#audits", "Scan a store"],

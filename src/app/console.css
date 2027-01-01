@@ -2,8 +2,6 @@ body {
   --navy: #122c48;
   --ink: #142f49;
   --muted: #52697e;
-  --blue: #1066bc;
-  --accent: #ff943e;
   --page: #f1f4f8;
   --soft: #f4f7fb;
   --line: #dbe3ec;
@@ -46,7 +44,7 @@ body nav[aria-label="Tools"] a {
 }
 body nav[aria-label="Tools"] a[aria-current] {
   color: white;
-  box-shadow: inset 0 -3px #55deef;
+  box-shadow: inset 0 -3px var(--blue);
 }
 .contextBar {
   display: flex;
@@ -207,8 +205,8 @@ body .work .paper p {
 .work .primary,
 .work button[type="submit"] {
   background: var(--accent);
-  border: 1px solid #ee812c;
-  color: #392306;
+  border: 1px solid var(--blue);
+  color: #fff;
   font-weight: 650;
   padding: 7px 13px;
   border-radius: 4px;
@@ -894,5 +892,20 @@ body .work button.shopesInfo:is(:focus-visible,[aria-expanded="true"]) {color:#1
 .work .research .line {align-items:end;flex-wrap:wrap;gap:10px}
 .work .research label {display:grid;flex:1 1 260px;gap:5px;min-width:0;font-weight:600}
 body .work .paper.research label input {width:100%;min-width:0;border:1px solid #c7d3de;border-radius:5px;padding:8px 10px;height:36px;font-weight:400}
-body .work .paper.research .line button.research-run {background:#1267af;color:white;border-color:#1267af}
+body .work .paper.research .line button.research-run {background:var(--blue);color:white;border-color:var(--blue)}
 .work .research [role=alert] {color:#a03222}
+.work .searchGrant { display:flex; align-items:center; flex-wrap:wrap; gap:10px; margin:12px 0; color:var(--muted); font-size:13px }
+.work .propertyGuide { margin:12px 0; font-size:13px; max-width:82ch; line-height:1.55 }
+.work .propertyGuide summary { cursor:pointer; color:var(--blue); font-weight:600 }
+.work .propertyGuide ol { padding-left:22px }
+.work .propertyGuide li { margin:5px 0 }
+.work label:has(select[aria-label="Search Console sites"]) {min-width:0;max-width:min(100%,460px)}
+.work select[aria-label="Search Console sites"] {text-overflow:ellipsis;width:100%}
+.work .intel {display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+.work .intel label {display:grid;gap:6px;font-weight:600;min-width:0;flex:1 1 220px}
+.work .intel :is(textarea,input,select) {padding:8px 10px;border-radius:4px;border:1px solid #c7d3de;max-width:100%;min-width:0;font:inherit;font-weight:400}
+.work .intel summary {color:var(--blue);cursor:pointer;margin-bottom:8px}
+.work .intel .line {margin:0;flex-wrap:wrap}
+.work .intel .line button {overflow-wrap:anywhere;white-space:normal}
+body .work .intel .line button.intelRun {background:var(--blue);border-color:var(--blue);color:white}
+.work .intel small {color:var(--muted)}

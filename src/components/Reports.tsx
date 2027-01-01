@@ -1,7 +1,8 @@
 "use client";
-import {call as metaRequest} from "./MetaCatalog";
+import { call as metaRequest } from "./MetaCatalog";
+import { BrandRadar, Writer } from "./Intelligence";
 import InfoTip from "./InfoTip";
-import { useConnections } from "./Connections";
+import { SearchGrant, useConnections } from "./Connections";
 import Grid from "./DataTable";
 import { Performance, type Source } from "./Organic";
 import { useScope } from "./Scope";
@@ -105,6 +106,52 @@ function Upload({
     </label>
   );
 }
+function PropertyGuide({ empty }: { empty: boolean }) {
+  return (
+    <details className="propertyGuide" open={empty}>
+      <summary>
+        {empty
+          ? "No verified sites available · Add a site to Search Console"
+          : "How to add a site to Search Console"}
+      </summary>
+      <ol>
+        <li>
+          Open{" "}
+          <a
+            href="https://search.google.com/search-console/welcome"
+            target="_blank"
+            rel="noreferrer"
+          >
+            Search Console ↗
+          </a>{" "}
+          with the same Google account. Choose <b>Add property</b> in the site
+          menu.
+        </li>
+        <li>
+          Choose <b>Domain</b> for all subdomains and protocols, or{" "}
+          <b>URL prefix</b> for an exact address such as https://example.com/.
+        </li>
+        <li>
+          Verify a domain with the DNS record Google provides. For a URL prefix,
+          use an available method such as an HTML tag.{" "}
+          <a
+            href="https://support.google.com/webmasters/answer/34592"
+            target="_blank"
+            rel="noreferrer"
+          >
+            Verification guide ↗
+          </a>
+        </li>
+        <li>
+          Return to Shopes and choose{" "}
+          <b>{empty ? "Refresh sites" : "Show my sites"}</b>. If someone else
+          manages the site, ask them to grant your Google account access.
+        </li>
+      </ol>
+    </details>
+  );
+}
+
 export function QueryReport({ dashboard = false }: { dashboard?: boolean }) {
   const { state } = useScope();
   const { days, country, start, end, project, hash } = state;
@@ -113,23 +160,36 @@ export function QueryReport({ dashboard = false }: { dashboard?: boolean }) {
     store(null);
   }
   const [local, setLocal] = useState("organic");
-  const panel = dashboard
-    ? local
-    : hash === "ads"
-      ? "discover"
-      : hash === "library" || hash === "discover"
-        ? hash
-        : "organic";
+  useEffect(() => {
+    if (hash === "brand" || hash === "ai") setLocal("organic");
+  }, [hash]);
+  const panel =
+    hash === "brand" || hash === "ai"
+      ? hash
+      : dashboard
+        ? local
+        : hash === "ads"
+          ? "discover"
+          : hash === "library" || hash === "discover"
+            ? hash
+            : "organic";
   const [research, explore] = useState<string[]>();
   const [opened, remember] = useState(false);
   const inView =
-    !dashboard || ["overview", "search", "explorer", "rank", ""].includes(hash);
+    !dashboard ||
+    ["overview", "search", "explorer", "rank", "", "brand", "ai"].includes(
+      hash,
+    );
   const { status, error: connectionError } = useConnections(
-    state.ready && inView && (panel !== "library" || opened),
+    state.ready && inView && panel !== "ai" && (panel !== "library" || opened),
   );
   const [sites, setSites] = useState<string[]>([]),
     [site, select] = useState("");
   const token = useRef("");
+  const [sitesState, setSitesState] = useState<
+    "idle" | "loading" | "ready" | "empty" | "failed"
+  >("idle");
+  const [revision, refresh] = useState(0);
   const [busy, wait] = useState(false),
     [error, warn] = useState(""),
     [seed, term] = useState("");
@@ -137,10 +197,16 @@ export function QueryReport({ dashboard = false }: { dashboard?: boolean }) {
     [source, describe] = useState(""),
     [filter, search] = useState("");
   const generation = useRef(0);
+  const [openedReport, markOpened] = useState("");
+  useEffect(() => {
+    if (!source) markOpened("");
+    else if (panel === "organic") markOpened(source);
+  }, [panel, source]);
   function reset() {
     generation.current++;
     clearDetails();
     token.current = "";
+    setSitesState("idle");
     term("");
     setSites([]);
     select("");
@@ -149,21 +215,41 @@ export function QueryReport({ dashboard = false }: { dashboard?: boolean }) {
     warn("");
     wait(false);
   }
-  const visible = state.ready && inView && panel === "organic";
+  const visible =
+    state.ready && inView && (panel === "organic" || panel === "brand");
+  function refreshSites() {
+    reset();
+    refresh((v) => v + 1);
+  }
+  useEffect(() => {
+    function invalidate(e: Event) {
+      if ((e as CustomEvent).detail === "search") reset();
+    }
+    window.addEventListener("connections:update", invalidate);
+    return () => window.removeEventListener("connections:update", invalidate);
+  }, []);
   useEffect(() => {
     if (!status || !state.ready) return;
     if (!status.search) {
+      if (source.startsWith("Local export")) return;
       reset();
       return;
     }
-    if (!visible || token.current) return;
+    if (
+      !visible ||
+      token.current ||
+      sitesState === "empty" ||
+      source.startsWith("Local export")
+    )
+      return;
+    setSitesState("loading");
     const id = ++generation.current;
     wait(true);
     properties("stored")
       .then(async (list) => {
         if (id !== generation.current) return;
-        if (!list.length)
-          throw Error("No accessible Search Console properties.");
+        setSitesState(list.length ? "ready" : "empty");
+        if (!list.length) return;
         setSites(list);
         token.current = "stored";
         const choice = state.domain
@@ -179,18 +265,22 @@ export function QueryReport({ dashboard = false }: { dashboard?: boolean }) {
         await run(choice, days, "");
       })
       .catch((e) => {
-        if (id === generation.current) warn(e.message);
+        if (id === generation.current) {
+          setSitesState("failed");
+          warn(e.message);
+        }
       })
       .finally(() => {
         if (id === generation.current) wait(false);
       });
-  }, [status, visible, state.ready]);
+  }, [status, visible, state.ready, revision]);
   async function run(
     property = site,
     windowDays = days,
     phrase = seed.trim(),
     market = country,
   ) {
+    if (!property || !token.current) return;
     const attempt = ++generation.current;
     wait(true);
     warn("");
@@ -223,9 +313,10 @@ export function QueryReport({ dashboard = false }: { dashboard?: boolean }) {
           .join(" · "),
       );
     } catch (e) {
-      warn(e instanceof Error ? e.message : String(e));
+      if (attempt === generation.current)
+        warn(e instanceof Error ? e.message : String(e));
     } finally {
-      wait(false);
+      if (attempt === generation.current) wait(false);
     }
   }
   const selection = [days, start, end, country, state.domain].join("|");
@@ -241,7 +332,7 @@ export function QueryReport({ dashboard = false }: { dashboard?: boolean }) {
       describe("");
       store(null);
       warn(
-        "No matching Search Console property. Reconnect with the store owner account.",
+        "No matching property. Choose a site or add the domain in Search Console.",
       );
       return;
     }
@@ -256,19 +347,33 @@ export function QueryReport({ dashboard = false }: { dashboard?: boolean }) {
     if (panel === "discover") remember(true);
   }, [panel]);
   function choose(tab: string) {
-    if (dashboard) setLocal(tab);
-    else location.hash = tab;
+    if (tab === "brand" || tab === "ai") {
+      location.hash = tab;
+      return;
+    }
+    if (dashboard) {
+      setLocal(tab);
+      if (hash === "brand" || hash === "ai") location.hash = "search";
+    } else location.hash = tab;
   }
   return (
     <>
       <div className="line tabs">
-        {["organic", "discover", "library"].map((tab, i) => (
+        {["organic", "discover", "library", "brand", "ai"].map((tab, i) => (
           <button
             key={tab}
             aria-pressed={panel === tab}
             onClick={() => choose(tab)}
           >
-            {["Organic search", "Shopes Discover", "Keyword Library"][i]}
+            {
+              [
+                "Organic search",
+                "Shopes Discover",
+                "Keyword Library",
+                "Brand Radar",
+                "Generative AI",
+              ][i]
+            }
           </button>
         ))}
       </div>
@@ -293,20 +398,41 @@ export function QueryReport({ dashboard = false }: { dashboard?: boolean }) {
             ))}
         </div>
       </ListCache>
-      <section hidden={panel !== "organic"} className={s.panel}>
+      <div hidden={panel !== "ai"}>
+        <Writer key={project?.id || "no-project"} rows={rows} />
+      </div>
+      <section
+        hidden={panel !== "organic" && panel !== "brand"}
+        className={s.panel}
+      >
         <div className="line">
           <h2>Search performance</h2>
           <span className="push" />
-          <a href="/dashboard#integrations">
-            {status?.search ? "Manage connection" : "Connect Search Console →"}
-          </a>
+          {status?.search && (
+            <button type="button" disabled={busy} onClick={refreshSites}>
+              Refresh sites
+            </button>
+          )}
+          <a href="/dashboard#integrations">Manage connection</a>
         </div>
         {connectionError && <p role="alert">{connectionError}</p>}
-        {!status?.search && !source && (
-          <p>
-            Connect a verified property for clicks, impressions and rankings.
-          </p>
+        {!status && !connectionError && !source && (
+          <p role="status">Checking site access…</p>
         )}
+        {visible &&
+          status &&
+          !source &&
+          (!status.search ||
+            /expired|grant read-only|reconnect/i.test(error)) && (
+            <SearchGrant renew={status.search} />
+          )}
+        {status &&
+          !source &&
+          (!status.search ||
+            sitesState === "empty" ||
+            (sites.length > 0 && !site)) && (
+            <PropertyGuide key={sitesState} empty={sitesState === "empty"} />
+          )}
         <div className={s.tools}>
           {!dashboard && !site && (
             <Upload
@@ -321,7 +447,7 @@ export function QueryReport({ dashboard = false }: { dashboard?: boolean }) {
             />
           )}
           {!site && source && (
-            <button disabled={busy} onClick={reset}>
+            <button disabled={busy} onClick={refreshSites}>
               Clear import
             </button>
           )}
@@ -329,8 +455,9 @@ export function QueryReport({ dashboard = false }: { dashboard?: boolean }) {
         {!!sites.length && (
           <div className={s.tools}>
             <label>
-              Property
+              Websites · {sites.length}
               <select
+                aria-label="Search Console sites"
                 value={site}
                 disabled={busy}
                 onChange={(e) => {
@@ -344,7 +471,9 @@ export function QueryReport({ dashboard = false }: { dashboard?: boolean }) {
                   </option>
                 )}
                 {sites.map((v) => (
-                  <option key={v}>{v}</option>
+                  <option key={v} value={v}>
+                    {v.startsWith("sc-domain:") ? v.slice(10) + " · Domain" : v}
+                  </option>
                 ))}
               </select>
             </label>
@@ -358,7 +487,7 @@ export function QueryReport({ dashboard = false }: { dashboard?: boolean }) {
                 onChange={(e) => term(e.target.value)}
               />
             </label>
-            <button disabled={busy} onClick={() => run()}>
+            <button disabled={busy || !site} onClick={() => run()}>
               Load queries
             </button>
           </div>
@@ -373,15 +502,27 @@ export function QueryReport({ dashboard = false }: { dashboard?: boolean }) {
                 ? " · Up to 25,000 queries. Google may omit searches."
                 : ""}
             </p>
-            <Performance
-              key={source}
-              report={snapshot}
-              rows={rows}
-              access={() => token.current}
-            />
+            <div hidden={panel !== "organic"}>
+              {(panel === "organic" || openedReport === source) && (
+                <Performance
+                  key={source}
+                  report={snapshot}
+                  rows={rows}
+                  access={() => token.current}
+                />
+              )}
+            </div>
           </>
         )}
       </section>
+      <div hidden={panel !== "brand"}>
+        <BrandRadar
+          key={project?.id || "none"}
+          project={project?.name || ""}
+          rows={panel === "brand" ? rows : []}
+          loaded={!!source}
+        />
+      </div>
     </>
   );
 }
@@ -948,50 +1089,90 @@ function ListingCheck({
   );
 }
 
-function ConnectedCatalog({update}:{update:(feed:Feed|null)=>void}){
-  const [busy,setBusy]=useState(false),[note,setNote]=useState("")
-  const [options,list]=useState<{id:string,name:string}[]>([]),[choice,choose]=useState("")
-  const business=useRef(""),active=useRef<AbortController|null>(null)
-  useEffect(()=>()=>active.current?.abort(),[])
-  async function load(){
-    const ctrl=new AbortController()
-    active.current=ctrl
-    setBusy(true)
-    update(null)
-    setNote("")
-    try{
-      let id=choice
-      if(!options.length){
-        const data=await metaRequest("discover","","",ctrl.signal)
-        ctrl.signal.throwIfAborted()
-        const catalogs=data.match?.catalogs
-        if(!catalogs?.length)throw Error("Connect or select a catalog in Meta catalog.")
-        list(catalogs)
-        business.current=data.match.id
-        id=data.preferred||(catalogs.length===1?catalogs[0].id:"")
-        choose(id)
-        if(!id)return
+function ConnectedCatalog({ update }: { update: (feed: Feed | null) => void }) {
+  const [busy, setBusy] = useState(false),
+    [note, setNote] = useState("");
+  const [options, list] = useState<{ id: string; name: string }[]>([]),
+    [choice, choose] = useState("");
+  const business = useRef(""),
+    active = useRef<AbortController | null>(null);
+  useEffect(() => () => active.current?.abort(), []);
+  async function load() {
+    const ctrl = new AbortController();
+    active.current = ctrl;
+    setBusy(true);
+    update(null);
+    setNote("");
+    try {
+      let id = choice;
+      if (!options.length) {
+        const data = await metaRequest("discover", "", "", ctrl.signal);
+        ctrl.signal.throwIfAborted();
+        const catalogs = data.match?.catalogs;
+        if (!catalogs?.length)
+          throw Error("No catalogs available. Review access in Meta catalog.");
+        list(catalogs);
+        business.current = data.match.id;
+        id = data.preferred || (catalogs.length === 1 ? catalogs[0].id : "");
+        choose(id);
+        if (!id) return;
       }
-      const data=await metaRequest("scan",business.current,id,ctrl.signal)
-      ctrl.signal.throwIfAborted()
-      if(!data.rows?.length)throw Error("No products returned for this catalog.")
-      update({products:catalog(data.rows),file:"Meta · "+id+" · "+data.rows.length+" products"})
-      setNote("Only returned items are compared. Channel publication is not verified.")
-    }catch(e){
-      if(!ctrl.signal.aborted)setNote(e instanceof Error&&e.message?e.message:"Check your Meta connection.")
-    }finally{if(!ctrl.signal.aborted)setBusy(false)}
+      const data = await metaRequest("scan", business.current, id, ctrl.signal);
+      ctrl.signal.throwIfAborted();
+      if (!data.rows?.length)
+        throw Error("No products returned for this catalog.");
+      update({
+        products: catalog(data.rows),
+        file: "Meta · " + id + " · " + data.rows.length + " products",
+      });
+      setNote(
+        "Only returned items are compared. Channel publication is not verified.",
+      );
+    } catch (e) {
+      if (!ctrl.signal.aborted)
+        setNote(
+          e instanceof Error && e.message
+            ? e.message
+            : "Check your Meta connection.",
+        );
+    } finally {
+      if (!ctrl.signal.aborted) setBusy(false);
+    }
   }
-  return <div>
-    <div className={s.tools}>
-      {!!options.length&&<select aria-label="Meta catalog" disabled={busy} value={choice} onChange={e=>{choose(e.target.value);update(null);setNote("")}}>
-        <option value="">Select catalog</option>
-        {options.map(c=><option key={c.id} value={c.id}>{c.name} · {c.id}</option>)}
-      </select>}
-      <button disabled={busy||!!options.length&&!choice} onClick={load}>{busy?"Loading…":options.length?"Read catalog":"Use connected catalog"}</button>
-      <a href="/dashboard#meta">Meta catalog ↗</a>
+  return (
+    <div>
+      <div className={s.tools}>
+        {!!options.length && (
+          <select
+            aria-label="Meta catalog"
+            disabled={busy}
+            value={choice}
+            onChange={(e) => {
+              choose(e.target.value);
+              update(null);
+              setNote("");
+            }}
+          >
+            <option value="">Select catalog</option>
+            {options.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name} · {c.id}
+              </option>
+            ))}
+          </select>
+        )}
+        <button disabled={busy || (!!options.length && !choice)} onClick={load}>
+          {busy
+            ? "Loading…"
+            : options.length
+              ? "Read catalog"
+              : "Use connected catalog"}
+        </button>
+        <a href="/dashboard#meta">Meta catalog ↗</a>
+      </div>
+      <p role="status">{note}</p>
     </div>
-    <p role="status">{note}</p>
-  </div>
+  );
 }
 
 export function ChannelReport() {
@@ -1026,7 +1207,10 @@ export function ChannelReport() {
           </p>
         </InfoTip>
       </h2>
-      <p>Match your store and sales channel by shared SKU or ID to check price, stock and title differences.</p>
+      <p>
+        Match your store and sales channel by shared SKU or ID to check price,
+        stock and title differences.
+      </p>
       <h3>1. Your store</h3>
       <div className={s.tools}>
         <button
@@ -1069,10 +1253,16 @@ export function ChannelReport() {
           ))}
         </select>
       </label>
-      {["Facebook Shops","Instagram Shopping"].includes(channel)
-        ? <MetaMethod key={channel} update={second} channel={channel} store={a}/>
-        : <>{channel==="TikTok Shop"&&<ListingCheck provider="tiktok" store={a}/>}
-          <FeedInput key={channel} label={channel} update={second} /></>}
+      {["Facebook Shops", "Instagram Shopping"].includes(channel) ? (
+        <MetaMethod key={channel} update={second} channel={channel} store={a} />
+      ) : (
+        <>
+          {channel === "TikTok Shop" && (
+            <ListingCheck provider="tiktok" store={a} />
+          )}
+          <FeedInput key={channel} label={channel} update={second} />
+        </>
+      )}
       <p>
         {a?.file || "Waiting for store"} · {b?.file || "Waiting for channel"}
       </p>
@@ -1139,16 +1329,39 @@ export function ChannelReport() {
   );
 }
 
-function MetaMethod({update,channel,store}:{update:(feed:Feed|null)=>void,channel:string,store:Feed|null}){
-  const [mode,setMode]=useState("connected")
-  return <>
-    <label>Catalog source
-      <select value={mode} onChange={e=>{update(null);setMode(e.target.value)}}>
-        <option value="connected">Connected Meta catalog</option>
-        <option value="file">Upload export</option>
-        <option value="server">Server connection</option>
-      </select>
-    </label>
-    {mode==="connected"?<ConnectedCatalog update={update}/>:mode==="file"?<FeedInput label={channel} update={update}/>:<ListingCheck provider="meta" store={store}/>}
-  </>
+function MetaMethod({
+  update,
+  channel,
+  store,
+}: {
+  update: (feed: Feed | null) => void;
+  channel: string;
+  store: Feed | null;
+}) {
+  const [mode, setMode] = useState("connected");
+  return (
+    <>
+      <label>
+        Catalog source
+        <select
+          value={mode}
+          onChange={(e) => {
+            update(null);
+            setMode(e.target.value);
+          }}
+        >
+          <option value="connected">Connected Meta catalog</option>
+          <option value="file">Upload export</option>
+          <option value="server">Server connection</option>
+        </select>
+      </label>
+      {mode === "connected" ? (
+        <ConnectedCatalog update={update} />
+      ) : mode === "file" ? (
+        <FeedInput label={channel} update={update} />
+      ) : (
+        <ListingCheck provider="meta" store={store} />
+      )}
+    </>
+  );
 }

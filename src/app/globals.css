@@ -3,9 +3,9 @@
   --ink: #182c41;
   --muted: #52697f;
   --navy: #1c3858;
-  --blue: #1469b8;
+  --blue: #1066bc;
   --line: #dce2ea;
-  --accent: #ff8b3d;
+  --accent: var(--blue);
   --paper: #fff;
   --soft: #f5f8fb;
   --page: #eff2f6;
@@ -181,9 +181,9 @@ svg {
   border-color: #7b99b8;
 }
 .work button[type="submit"] {
-  color: #321b0b;
+  color: #fff;
   background: var(--accent);
-  border-color: #ec7926;
+  border-color: var(--blue);
   font-weight: 700;
 }
 .work table {

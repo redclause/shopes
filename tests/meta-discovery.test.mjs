@@ -172,3 +172,41 @@ test("failed catalog enumeration still allows a manual access check", async (t) 
   });
   assert.equal((await checkCatalog("current", "987")).name, "My shop");
 });
+
+test("all loaded portfolios contribute to a single deduplicated picker", async t=>{
+  graph(t,path=>{
+    if(path==="me/permissions")return {data:[...permissions.data,{permission:"business_management",status:"granted"}]};
+    if(path==="me/businesses")return {data:[{id:"1"},{id:"2"}]};
+    return {data:[{id:"7"},{id:path.startsWith("1/")?"8":"9"}]};
+  });
+  const result=await findCatalogs("current");
+  assert.deepEqual(result.match.catalogs.map(c=>c.id),["7","8","9"]);
+  assert.equal(result.match.id,"");
+});
+
+test("selected grants are verified with the user's token and limited to this app", async t=>{
+  const {selectedCatalogs}=await import("../src/lib/meta-catalog.ts");
+  let app_id="123";
+  const mock=t.mock.method(globalThis,"fetch",async (url,options)=>{
+    assert.equal(url.origin,"https://graph.facebook.com");
+    assert.equal(url.searchParams.has("input_token"),false);
+    if(options.method==="POST"){
+      assert.equal(options.redirect,"manual");
+      assert.equal(options.headers.Authorization,"Bearer 123|secret");
+      const [req]=JSON.parse(options.body.get("batch"));
+      assert.equal(req.relative_url,"debug_token?input_token=sample%26token");
+      const data={app_id,is_valid:true,granular_scopes:[
+        {scope:"other",target_ids:["1"]},
+        {scope:"catalog_management",target_ids:["2","2","3","../me"]},
+      ]};
+      return Response.json([{code:200,body:JSON.stringify({data})}]);
+    }
+    assert.equal(options.headers.Authorization,"Bearer sample&token");
+    return Response.json(url.pathname.endsWith("/2")?{id:"2",name:"Shoes",product_count:0}:{error:"denied"});
+  });
+  assert.deepEqual(await selectedCatalogs("sample&token","123","secret"),{catalogs:[{id:"2",name:"Shoes"}],partial:true});
+  assert.equal(mock.mock.callCount(),3);
+  app_id="456";
+  await assert.rejects(selectedCatalogs("sample&token","123","secret"));
+  assert.equal(mock.mock.callCount(),4);
+});

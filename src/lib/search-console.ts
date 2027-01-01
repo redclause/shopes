@@ -84,8 +84,9 @@ export async function performanceReport(
   filter: string,
   country = "",
   period?: { startDate: string; endDate: string },
-  dimension: "query" | "page" | "country" | "date" = "query",
+  dimension: "query" | "page" | "country" | "date" | "device" = "query",
   exact = false,
+  pageUrl = "",
 ) {
   const date = (offset: number) =>
     new Intl.DateTimeFormat("sv-SE", {
@@ -104,8 +105,8 @@ export async function performanceReport(
       endDate,
       dimensions: [dimension],
       type: "web",
-      rowLimit: 25000,
-      ...(filter || country
+      rowLimit: pageUrl ? 250 : 25000,
+      ...(filter || country || pageUrl
         ? {
             dimensionFilterGroups: [
               {
@@ -125,6 +126,15 @@ export async function performanceReport(
                           dimension: "country",
                           operator: "equals",
                           expression: country,
+                        },
+                      ]
+                    : []),
+                  ...(pageUrl
+                    ? [
+                        {
+                          dimension: "page",
+                          operator: "equals",
+                          expression: pageUrl,
                         },
                       ]
                     : []),

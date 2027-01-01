@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState, useRef, useMemo } from "react";
+import { opportunities, clickLab } from "../lib/search-opportunities";
 import Chart, { Tile, fmt } from "./Chart";
 import DataTable, { Drawer } from "./DataTable";
 import { organic, changes, combine, type Point } from "../lib/trends";
@@ -121,33 +122,78 @@ export function Performance({
       active = false;
     };
   }, [detail, report]);
+  const cache = useRef(new Map<string, Promise<Rows>>());
+  const [pageUrl, inspect] = useState("");
+  const [failure, failed] = useState(false);
+  const [retry, again] = useState(0);
+  const remote = ["Top pages", "Countries", "Devices"].includes(view);
   useEffect(() => {
-    if (!report || view === "Queries") return;
-    let active = true;
-    load(null);
+    if (!report || !remote) return;
     const { site, country, phrase, startDate, endDate } = report;
-    performanceReport(
-      token.current(),
-      site,
-      28,
-      phrase,
-      country,
-      { startDate, endDate },
-      view === "Top pages" ? "page" : "country",
-    )
+    let active = true;
+    failed(false);
+    load(null);
+    const key = JSON.stringify([report, view, pageUrl]);
+    let pending = cache.current.get(key);
+    if (!pending) {
+      const dim = pageUrl
+        ? "query"
+        : view === "Top pages"
+          ? "page"
+          : view === "Devices"
+            ? "device"
+            : "country";
+      pending = performanceReport(
+        token.current(),
+        site,
+        28,
+        phrase,
+        country,
+        { startDate, endDate },
+        dim,
+        false,
+        pageUrl,
+      ).then((d) => d.rows);
+      if (cache.current.size >= 10)
+        cache.current.delete(cache.current.keys().next().value!);
+      cache.current.set(key, pending);
+    }
+    pending
       .then((r) => {
-        if (active) load(r.rows);
+        if (active) load(r);
       })
       .catch(() => {
-        if (active) {
-          load([]);
-          warn("Report unavailable. Check your property access.");
-        }
+        cache.current.delete(key);
+        if (active) failed(true);
       });
     return () => {
       active = false;
     };
-  }, [view, report]);
+  }, [view, report, pageUrl, retry, remote]);
+  const lab = useMemo(
+    () => (view === "Click Lab" ? clickLab(rows) : []),
+    [rows, view],
+  );
+  const actions = useMemo(
+    () => (view === "Opportunities" ? opportunities(rows, prior) : []),
+    [rows, prior, view],
+  );
+  function queryCell(r: Rows[number]) {
+    return report ? (
+      <button
+        className="textBtn"
+        key="query"
+        onClick={() => {
+          filter("All");
+          open(r);
+        }}
+      >
+        {r.query}
+      </button>
+    ) : (
+      r.query
+    );
+  }
   const { deltas, lost } = useMemo(
     () => changes(rows, prior || []),
     [rows, prior],
@@ -345,29 +391,156 @@ export function Performance({
         })}
       </div>
       <div className="line" id="data">
-        {(report ? ["Queries", "Top pages", "Countries"] : ["Queries"]).map(
-          (t) => (
-            <button key={t} aria-pressed={t === view} onClick={() => tab(t)}>
-              {t}
-            </button>
-          ),
-        )}
+        {[
+          "Queries",
+          "Opportunities",
+          "Click Lab",
+          ...(report ? ["Top pages", "Countries", "Devices"] : []),
+        ].map((t) => (
+          <button
+            key={t}
+            aria-pressed={t === view}
+            onClick={() => {
+              if (t !== view || pageUrl) {
+                load(null);
+                failed(false);
+                inspect("");
+                tab(t);
+              }
+            }}
+          >
+            {t}
+          </button>
+        ))}
       </div>
-      {view !== "Queries" ? (
-        extra ? (
+      {view === "Opportunities" ? (
+        <>
+          <p>
+            Review lost clicks, positions 11–20 and top 10 queries without
+            clicks. Click changes use matching queries from the previous period.
+          </p>
           <DataTable
-            columns={[view, "Clicks", "Impressions", "CTR", "Position"]}
-            rows={extra.map((r) => [
-              r.query,
+            name="opportunities"
+            key="opportunities"
+            bulk={save}
+            columns={[
+              "Query",
+              "Signal",
+              "Next step",
+              "Clicks",
+              "Click change",
+              "Impressions",
+              "Position",
+            ]}
+            rows={actions.map(({ row: r, reason, action, change }) => [
+              queryCell(r),
+              reason,
+              action,
               r.clicks,
+              change ?? "N/A",
               r.impressions,
-              r.ctr === null ? "N/A" : fmt(100 * r.ctr, "%"),
               fmt(r.position),
             ])}
           />
-        ) : (
-          <p>Loading…</p>
-        )
+        </>
+      ) : view === "Click Lab" ? (
+        <>
+          <p>
+            What if each query matched the CTR of other queries in its position
+            range? Estimates use at least five other queries and 100 peer
+            impressions in this report. Actual results can differ.
+          </p>
+          {lab.length ? (
+            <DataTable
+              name="click-lab"
+              key="lab"
+              bulk={save}
+              columns={[
+                "Query",
+                "Est. extra clicks",
+                "Actual clicks",
+                "Impressions",
+                "Actual CTR",
+                "Peer CTR",
+                "Position range",
+                "Peers",
+              ]}
+              rows={lab.map(({ row: r, gain, reference, group, count }) => [
+                queryCell(r),
+                gain,
+                r.clicks,
+                r.impressions,
+                fmt(100 * r.ctr!, "%"),
+                fmt(100 * reference, "%"),
+                group,
+                count,
+              ])}
+            />
+          ) : (
+            <p role="status">
+              No measurable gap with sufficient data. Try a longer date range or
+              remove the query filter.
+            </p>
+          )}
+        </>
+      ) : remote ? (
+        <>
+          {pageUrl && (
+            <div className="line">
+              <button
+                onClick={() => {
+                  inspect("");
+                  load(null);
+                }}
+              >
+                ← Top pages
+              </button>
+              <span style={{ overflowWrap: "anywhere" }}>
+                {pageUrl} · Up to 250 queries
+              </span>
+            </div>
+          )}
+          {failure ? (
+            <button onClick={() => again((n) => n + 1)}>Retry report</button>
+          ) : extra ? (
+            <DataTable
+              key={pageUrl || view}
+              name={pageUrl ? "page-queries" : view}
+              bulk={pageUrl ? save : undefined}
+              columns={[
+                pageUrl ? "Query" : view,
+                "Clicks",
+                "Impressions",
+                "CTR",
+                "Position",
+                ...(view === "Top pages" && !pageUrl ? ["Breakdown"] : []),
+              ]}
+              rows={extra.map((r) => [
+                r.query,
+                r.clicks,
+                r.impressions,
+                r.ctr === null ? "N/A" : fmt(100 * r.ctr, "%"),
+                fmt(r.position),
+                ...(view === "Top pages" && !pageUrl
+                  ? [
+                      <button
+                        key="inspect"
+                        className="textBtn"
+                        onClick={() => {
+                          load(null);
+                          inspect(r.query);
+                        }}
+                      >
+                        View queries
+                      </button>,
+                    ]
+                  : []),
+              ])}
+            />
+          ) : (
+            <p role="status">Loading…</p>
+          )}
+        </>
       ) : (
         <>
           <div className="line">
@@ -408,7 +581,7 @@ export function Performance({
               }
             />
           )}
-          {note && <p role="status">{note}</p>}
+
           <DataTable
             columns={[
               "Search query",
@@ -429,6 +602,7 @@ export function Performance({
           />
         </>
       )}
+      {note && <p role="status">{note}</p>}
       {detail && (
         <Drawer title={detail.query} close={() => open(null)}>
           <p>
