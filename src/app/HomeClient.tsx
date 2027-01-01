@@ -29,7 +29,7 @@ const features = [
   [
     "/keyword-research",
     "Keywords Explorer",
-    "See which searches bring people to your store with Google Search Console.",
+    "See which searches bring people to your store.",
     Search,
   ],
   [

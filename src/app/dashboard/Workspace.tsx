@@ -25,7 +25,7 @@ export default function Workspace({
     overview: "Dashboard",
     projects: "Projects",
     meta: "Meta catalog",
-    search: "Search Console",
+    search: "Organic Search",
     brand: "Brand Radar",
     ai: "Generative AI",
     rank: "Rank Tracker",

@@ -65,7 +65,7 @@ export function AdsPlanner({ research }: { research?: string[] }) {
         const data = await response.json();
         if (id !== current.current) return;
         if (!response.ok || !data.accounts?.length) {
-          warn(data.message || "No advertisers found.");
+          warn(data.message || "No eligible accounts found.");
           return;
         }
 
@@ -80,7 +80,7 @@ export function AdsPlanner({ research }: { research?: string[] }) {
         connect(true);
       } catch {
         if (id === current.current)
-          warn("Unable to load advertisers. Please retry.");
+          warn("Unable to load accounts. Please retry.");
       } finally {
         if (id === current.current) wait(false);
       }
@@ -117,7 +117,7 @@ export function AdsPlanner({ research }: { research?: string[] }) {
         connect(false);
       }
       if (!res.ok) {
-        warn(data.message || "Check advertiser access.");
+        warn(data.message || "Check account access.");
         return;
       }
       show(data);
@@ -150,7 +150,7 @@ export function AdsPlanner({ research }: { research?: string[] }) {
             <div className="kwTarget">
               {accounts.length > 1 ? (
                 <label>
-                  Advertiser account
+                  Research account
                   <select
                     required
                     value={input.customer}
@@ -162,7 +162,7 @@ export function AdsPlanner({ research }: { research?: string[] }) {
                       change("manager", a?.manager || "");
                     }}
                   >
-                    <option value="">Choose an advertiser</option>
+                    <option value="">Choose an account</option>
                     {accounts.map((a) => (
                       <option key={a.customer} value={a.customer}>
                         {a.name} · …{a.customer.slice(-4)}
