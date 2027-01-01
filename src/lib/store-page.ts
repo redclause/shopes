@@ -170,7 +170,7 @@ export function publicCatalog(html: string, address: string) {
 }
 
 // Read only explicit Product records. A generic web page need not expose a catalog.
-export function catalogPreview(blocks: string[]) {
+export function catalogPreview(blocks: string[], discoveryBase="") {
   const { products, ids } = productGraph(blocks);
   const text = (v: unknown) =>
     typeof v === "string"
@@ -199,15 +199,26 @@ export function catalogPreview(blocks: string[]) {
     ]
       .map(text)
       .find(Boolean);
-    if (!id) {
+    let url="";
+    if(discoveryBase){
+      const raw=p.url || offer?.url;
+      if(typeof raw==="string" && raw.trim() && raw.length<=2048){
+        try{
+          const u=new URL(raw,discoveryBase);
+          if(/^https?:$/.test(u.protocol)&&!u.username&&!u.password)url=u.href;
+        }catch{}
+      }
+    }
+    if (!id && !(discoveryBase && text(p.name))) {
       missing++;
       continue;
     }
-    if (seen.has(id)) {
+    const key=id || url || text(p.name);
+    if (seen.has(key)) {
       duplicates++;
       continue;
     }
-    seen.add(id);
+    seen.add(key);
     if (rows.length >= 100) continue;
     const spec = resolve(offer?.priceSpecification);
     const price = text(offer?.price ?? spec?.price);
@@ -215,7 +226,8 @@ export function catalogPreview(blocks: string[]) {
       offer?.priceCurrency ?? spec?.priceCurrency,
     ).toUpperCase();
     rows.push({
-      id,
+      id:id||"",
+      ...(discoveryBase?{url}:{}),
       title: text(p.name),
       price: /^\d+(\.\d+)?$/.test(price) ? price : "",
       currency: /^[A-Z]{3}$/.test(currency) ? currency : "",

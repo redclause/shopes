@@ -144,7 +144,7 @@ export default function Home({ user, signOutAction }: HomeClientProps) {
                 </Link>
               </div>
             </div>
-            <nav className={s.jump} aria-label="Start exploring"><h2>Explore your store</h2>{[["/dashboard#explorer","Inspect a domain"],["/dashboard#rank","Track your rankings"],["/product-intelligence","Compare product pages"],["/backlink-maker","Verify referring pages"]].map(([url,txt])=><a href={url} key={url}>{txt}<ArrowRight size={15}/></a>)}</nav>
+            <nav className={s.jump} aria-label="Start exploring"><h2>Explore your store</h2>{[["/dashboard#explorer","Inspect a domain"],["/dashboard#rank","Track your rankings"],["/product-intelligence#compare","Compare product pages"],["/backlink-maker","Verify referring pages"]].map(([url,txt])=><a href={url} key={url}>{txt}<ArrowRight size={15}/></a>)}</nav>
           </div>
         </section>
         <section className="wrap" id="platform">

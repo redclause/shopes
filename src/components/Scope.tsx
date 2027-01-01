@@ -175,7 +175,9 @@ const side: Record<string, string[][]> = {
   ],
   "/product-intelligence": [
     ["#product", "Product URL"],
-    ["#compare", "Compare listings"],
+    ["#compare", "Competitor Analysis"],
+    ["#discovery","Product Discovery"],
+    ["#sync","Channel Sync Audit"],
     ["#catalog", "Import catalog"],
     ["/dashboard#meta", "Meta catalog"],
   ],

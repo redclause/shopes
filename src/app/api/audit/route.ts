@@ -115,7 +115,7 @@ export async function POST(request: Request) {
   }
 
   try {
-    const body = await request.json() as { url?: unknown; store?: boolean; mode?:string };
+    const body = await request.json() as { url?: unknown; store?: boolean; discovery?: boolean; mode?:string };
     if (typeof body.url !== "string" || body.url.trim().length === 0 || body.url.length > 2_048) {
       return NextResponse.json({ error: "Enter a website URL up to 2,048 characters long." }, { status: 400 });
     }
@@ -130,7 +130,7 @@ export async function POST(request: Request) {
       const html=fetched.html.replace(/<!--[\s\S]*?-->/g,"");
       const blocks=Array.from(html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi))
         .filter(m=>/application\/ld\+json/i.test(attributes("<script "+m[1]+">").type||"")).map(m=>m[2]);
-      return NextResponse.json({...catalogPreview(blocks),platform:publicCatalog(html,fetched.finalUrl)}, {headers:{"Cache-Control":"no-store"}});
+      return NextResponse.json({...catalogPreview(blocks,body.discovery===true?fetched.finalUrl:""),platform:publicCatalog(html,fetched.finalUrl)}, {headers:{"Cache-Control":"no-store"}});
     }
     const findings = auditHtml(fetched.html, fetched.status, fetched.finalUrl, body.store === true);
     if(body.mode==="crawl"){
