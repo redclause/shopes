@@ -54,9 +54,8 @@ export default async function DashboardPage() {
       }
       search={<QueryReport dashboard />}
       projects={<><AccountProjects/><details><summary>On this device</summary><WorkspaceProjects /></details></>}
-      meta={metaConfig() ? <MetaCatalog /> : null}
     >
-      <StoreScan metaEnabled={Boolean(metaConfig())} />
+      <StoreScan catalog={metaConfig() ? <MetaCatalog /> : null} />
     </Workspace>
   );
 }

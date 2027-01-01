@@ -12,7 +12,6 @@ export default function Workspace({
   children,
   projects,
   search,
-  meta,
 }: {
   keywords: string;
   account: ReactNode;
@@ -20,7 +19,6 @@ export default function Workspace({
   children: ReactNode;
   projects: ReactNode;
   search: ReactNode;
-  meta: ReactNode;
 }) {
   const { state } = useScope();
   const titles: Record<string, string> = {
@@ -65,15 +63,12 @@ export default function Workspace({
             <a href="/dashboard#projects">Technical issues →</a>
           </div>
         )}
-        <div hidden={!["audits", "explorer"].includes(view)}>{children}</div>
+        <div hidden={!["audits", "explorer", "meta"].includes(view)}>{children}</div>
         <div hidden={view !== "projects"}>{projects}</div>
         <div
           hidden={!["search", "overview", "rank", "explorer"].includes(view)}
         >
           {search}
-        </div>
-        <div hidden={view !== "meta"}>
-          {meta || <p>Catalog connection is unavailable.</p>}
         </div>
         {view === "integrations" && <Connections />}
         {view === "account" && (
