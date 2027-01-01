@@ -1,6 +1,7 @@
 "use client";
-import { useMemo, useState } from "react";
+import { useMemo, useState, useEffect, useRef } from "react";
 import { brandReport, type SearchRow } from "../lib/search-opportunities";
+import { draftTitle } from "../lib/draft-title";
 import DataTable from "./DataTable";
 import InfoTip from "./InfoTip";
 
@@ -56,8 +57,8 @@ export function BrandRadar({
       </details>
       {!loaded && (
         <p>
-          Load a Search Console property to see search metrics. You can analyze
-          pasted answers independently.
+          Choose a verified site to see search metrics. You can analyze pasted
+          answers independently.
         </p>
       )}
       {current && (
@@ -109,27 +110,6 @@ export function BrandRadar({
     </section>
   );
 }
-type Generate = (
-  messages: { role: string; content: string }[],
-  options: Record<string, unknown>,
-) => Promise<
-  { generated_text: string | { role: string; content: string }[] }[]
->;
-let model: Promise<Generate> | undefined;
-async function loadModel() {
-  const lib = await import("@huggingface/transformers");
-  lib.env.allowLocalModels = false;
-  lib.env.useBrowserCache = true;
-  const create = lib.pipeline as unknown as (
-    task: string,
-    model: string,
-    options: object,
-  ) => Promise<Generate>;
-  return create("text-generation", "HuggingFaceTB/SmolLM2-360M-Instruct", {
-    device: "wasm",
-    dtype: "q8",
-  });
-}
 const formats = [
   "SEO titles",
   "Meta description",
@@ -145,48 +125,82 @@ export function Writer({ rows }: { rows: SearchRow[] }) {
     [busy, wait] = useState(false),
     [note, say] = useState("");
   const prompt =
-    "Write " +
-    format +
+    (format === "SEO titles"
+      ? "Write three short SEO titles, one per line. Only use words present in the topic and facts. No introduction. Topic"
+      : "Write " + format) +
     " about " +
     topic.trim() +
     ". Use only the following verified details: " +
     facts.trim() +
     ". Avoid unsupported claims, numbers or prices.";
-  async function generate() {
+  const worker = useRef<Worker | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  function release() {
+    clearTimeout(timer.current);
+    worker.current?.terminate();
+    worker.current = null;
+  }
+  useEffect(() => () => release(), []);
+  function stop(reason: string) {
+    release();
+    wait(false);
+    say(reason);
+  }
+  function generate() {
     wait(true);
+    clearTimeout(timer.current);
     show("");
-    say(model ? "Generating…" : "Loading local model…");
-    try {
-      const run = await (model ??= loadModel().catch((e) => {
-        model = undefined;
-        throw e;
-      }));
-      say("Generating…");
-      const result = await run(
-        [
-          {
-            role: "system",
-            content:
-              "You are an ecommerce editor. Write clear, concise copy in the language of the topic. Return only the draft.",
-          },
-          { role: "user", content: prompt },
-        ],
-        { max_new_tokens: 200, do_sample: false, repetition_penalty: 1.15 },
-      );
-      const raw = result[0]?.generated_text;
-      const text =
-        typeof raw === "string"
-          ? raw
-          : raw?.find((r) => r.role === "assistant")?.content;
-      if (!text?.trim()) throw Error();
-      show(text.trim());
-      say("Review all facts before publishing.");
-    } catch {
-      say(
+    say(worker.current ? "Generating…" : "Loading local model…");
+    const fail = () =>
+      stop(
         "Local generation unavailable. Check device memory and network access, or copy the prompt.",
       );
-    } finally {
-      wait(false);
+    try {
+      const thread = (worker.current ??= new Worker(
+        new URL("./draft.worker.ts", import.meta.url),
+        { type: "module" },
+      ));
+      thread.onerror = fail;
+      thread.onmessageerror = fail;
+      thread.onmessage = ({ data }) => {
+        if (thread !== worker.current) return;
+        if (data.note) {
+          say(data.note);
+          return;
+        }
+        if (data.failed || !data.text) {
+          fail();
+          return;
+        }
+        clearTimeout(timer.current);
+        const result =
+          format === "SEO titles"
+            ? draftTitle(data.text, topic, facts)
+            : { text: data.text, fallback: false };
+        show(result.text);
+        say(
+          result.fallback
+            ? "Generated titles added unsupported terms. Showing a title assembled from your input."
+            : "Review all facts before publishing.",
+        );
+        wait(false);
+        timer.current = setTimeout(release, 120000);
+      };
+      thread.postMessage({
+        prompt,
+        limit:
+          format === "SEO titles"
+            ? 64
+            : format === "Meta description"
+              ? 72
+              : 180,
+      });
+      timer.current = setTimeout(
+        () => stop("Generation timed out. Retry or copy the prompt."),
+        300000,
+      );
+    } catch {
+      fail();
     }
   }
   async function copy(text: string) {
@@ -276,6 +290,11 @@ export function Writer({ rows }: { rows: SearchRow[] }) {
         >
           Generate draft
         </button>
+        {busy && (
+          <button type="button" onClick={() => stop("Stopped.")}>
+            Stop
+          </button>
+        )}
         <button disabled={!topic.trim()} onClick={() => copy(prompt)}>
           Copy prompt
         </button>

@@ -29,6 +29,18 @@ async function call(action: string, service?: Service, code?: string) {
   if (!r.ok) throw Error(d.message || "Could not load connections.");
   return d;
 }
+export function ConnectionNotice({ error }: { error: string }) {
+  if (error !== "Sign in to Shopes again.") return <p role="alert">{error}</p>;
+  const target = encodeURIComponent(location.pathname + location.hash);
+  return (
+    <div role="alert" className="searchGrant">
+      <a className="primary" href={"/login?callbackUrl=" + target}>
+        Sign in again
+      </a>
+      <span>Use the same Shopes account to restore workspace access.</span>
+    </div>
+  );
+}
 export function useConnections(enabled = true) {
   const [status, set] = useState<Status | null>(null),
     [error, warn] = useState("");
@@ -47,7 +59,10 @@ export function useConnections(enabled = true) {
           }
         })
         .catch((e) => {
-          if (active) warn(e.message);
+          if (active) {
+            set(null);
+            warn(e.message);
+          }
         });
     }
     reload();
@@ -70,7 +85,7 @@ function useConsent() {
       .then((r) => r.json())
       .then((d) => {
         if (!active) return;
-        if (!d.clientId) return say("Google connection unavailable.");
+        if (!d.clientId) return say("Connection unavailable.");
         enable(!!d.adsPlanner);
         if (google()?.initCodeClient) {
           ready(d.clientId);
@@ -82,10 +97,10 @@ function useConsent() {
         script.onload = () => {
           if (active) ready(d.clientId);
         };
-        script.onerror = () => say("The Google sign-in script could not load.");
+        script.onerror = () => say("The sign-in window could not load.");
         document.head.appendChild(script);
       })
-      .catch(() => say("Google configuration unavailable."));
+      .catch(() => say("Connection unavailable."));
     return () => {
       active = false;
     };
@@ -149,7 +164,7 @@ export function SearchGrant({ renew = false }: { renew?: boolean }) {
         {busy ? "Connecting…" : renew ? "Renew access" : "Show my sites"}
       </button>
       <span role="status">
-        {message || "Allow read-only access to Search Console."}
+        {message || "Allow read-only access to your sites and search performance."}
       </span>
     </div>
   );
@@ -158,9 +173,15 @@ export function SearchGrant({ renew = false }: { renew?: boolean }) {
 export function Connections() {
   const { status, error } = useConnections();
   const { message, client, busy, enabled, connect, change } = useConsent();
+  if (error)
+    return (
+      <section className="paper">
+        <ConnectionNotice error={error} />
+      </section>
+    );
   return (
     <div className="paper">
-      <h2>Google connections</h2>
+      <h2>Workspace connections</h2>
       <p>
         Connect once to keep access between visits. Shopes encrypts credentials
         for up to 180 days and refreshes access when you use a report.
@@ -169,11 +190,11 @@ export function Connections() {
       {(["search", "ads"] as const).map((s) => (
         <div className="integration" key={s}>
           <div>
-            <b>{s === "search" ? "Google Search Console" : "Google Ads"}</b>
+            <b>{s === "search" ? "Organic Search" : "Shopes Discover"}</b>
             <p>
               {s === "search"
-                ? "Read search performance and accessible properties."
-                : "Shopes Discover. Google requests management permission. Shopes only reads advertiser details and keyword ideas."}
+                ? "View search queries, rankings and traffic for your sites."
+                : "Explore keyword ideas, demand and paid competition. Requires management permission. Shopes only reads account details and keyword ideas."}
             </p>
           </div>
           <span className={status?.[s] ? "gain" : ""}>
@@ -202,7 +223,7 @@ export function Connections() {
         target="_blank"
         rel="noreferrer"
       >
-        Manage permissions at Google ↗
+        Manage account permissions ↗
       </a>
     </div>
   );

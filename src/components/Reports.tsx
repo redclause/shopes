@@ -2,7 +2,7 @@
 import { call as metaRequest } from "./MetaCatalog";
 import { BrandRadar, Writer } from "./Intelligence";
 import InfoTip from "./InfoTip";
-import { SearchGrant, useConnections } from "./Connections";
+import { ConnectionNotice, SearchGrant, useConnections } from "./Connections";
 import Grid from "./DataTable";
 import { Performance, type Source } from "./Organic";
 import { useScope } from "./Scope";
@@ -257,7 +257,7 @@ export function QueryReport({ dashboard = false }: { dashboard?: boolean }) {
           : list[0];
         if (!choice) {
           warn(
-            "No Search Console access to this domain. Select a verified property.",
+            "No access to this domain. Select a verified property.",
           );
           return;
         }
@@ -303,7 +303,7 @@ export function QueryReport({ dashboard = false }: { dashboard?: boolean }) {
       show(report.rows);
       describe(
         [
-          "Search Console",
+          "Organic Search",
           property,
           market,
           report.startDate + " – " + report.endDate,
@@ -332,7 +332,7 @@ export function QueryReport({ dashboard = false }: { dashboard?: boolean }) {
       describe("");
       store(null);
       warn(
-        "No matching property. Choose a site or add the domain in Search Console.",
+        "No matching property. Choose a site or use the setup guide.",
       );
       return;
     }
@@ -415,7 +415,7 @@ export function QueryReport({ dashboard = false }: { dashboard?: boolean }) {
           )}
           <a href="/dashboard#integrations">Manage connection</a>
         </div>
-        {connectionError && <p role="alert">{connectionError}</p>}
+        {connectionError && <ConnectionNotice error={connectionError} />}
         {!status && !connectionError && !source && (
           <p role="status">Checking site access…</p>
         )}
@@ -457,7 +457,7 @@ export function QueryReport({ dashboard = false }: { dashboard?: boolean }) {
             <label>
               Websites · {sites.length}
               <select
-                aria-label="Search Console sites"
+                aria-label="Verified websites"
                 value={site}
                 disabled={busy}
                 onChange={(e) => {
@@ -492,14 +492,14 @@ export function QueryReport({ dashboard = false }: { dashboard?: boolean }) {
             </button>
           </div>
         )}
-        {busy && <p role="status">Waiting for Google…</p>}
+        {busy && <p role="status">Loading search data…</p>}
         {error && <p role="alert">{error}</p>}
         {source && (
           <>
             <p>
               {source}
               {snapshot
-                ? " · Up to 25,000 queries. Google may omit searches."
+                ? " · Up to 25,000 queries. Some searches may be omitted."
                 : ""}
             </p>
             <div hidden={panel !== "organic"}>

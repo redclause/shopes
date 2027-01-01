@@ -196,7 +196,7 @@ function History({
             >
               {list.map((r) => (
                 <option key={r.id} value={r.id}>
-                  {r.kind === "audit" ? "Site audit" : "Search Console"} ·{" "}
+                  {r.kind === "audit" ? "Site audit" : "Organic Search"} ·{" "}
                   {new Date(r.saved).toLocaleString()}
                 </option>
               ))}
@@ -469,7 +469,7 @@ export default function AccountProjects() {
                       >
                         Audit
                       </a>
-                      <a href="#search">Search Console</a>
+                      <a href="#search">Organic Search</a>
                       <button onClick={() => open(p.id === opened ? "" : p.id)}>
                         History
                       </button>

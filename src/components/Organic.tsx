@@ -115,7 +115,7 @@ export function Performance({
       if (a.status === "fulfilled") landing(a.value);
       if (b.status === "fulfilled") draw(series(b.value.rows));
       if (a.status === "rejected" || b.status === "rejected")
-        error("Google could not return all details. Try reconnecting.");
+        error("Some details are unavailable. Check site access.");
       spin(false);
     });
     return () => {
@@ -594,7 +594,7 @@ export function Performance({
               "Volume",
               "Difficulty",
               "CPC",
-              "Ads competition",
+              "Paid competition",
               "Ranking URL",
             ]}
             rows={table}

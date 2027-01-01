@@ -153,7 +153,7 @@ export function Scope({ children }: { children: ReactNode }) {
 const workspace = [
   ["#overview", "Overview"],
   ["#projects", "Projects"],
-  ["#search", "Search Console"],
+  ["#search", "Organic Search"],
   ["#brand","Brand Radar"],
   ["#ai","Generative AI"],
   ["#explorer", "Site Explorer"],

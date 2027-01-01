@@ -41,20 +41,20 @@ async function request(token: string, path = "", body?: object) {
       )
     )
       throw Error(
-        "Search Console API is disabled for the Shopes Google Cloud project. Contact Shopes support.",
+        "Organic Search is disabled. Contact Shopes support.",
       );
     if (
       /ACCESS_TOKEN_SCOPE_INSUFFICIENT|insufficientPermissions|insufficient authentication scopes/i.test(
         info,
       )
     )
-      throw Error("Reconnect and grant read-only Search Console access.");
+      throw Error("Reconnect and grant read-only access to search performance.");
     if (/quota|rateLimitExceeded/i.test(info))
-      throw Error("Search Console quota reached. Try later.");
+      throw Error("Report quota reached. Try later.");
     throw Error(
       path
-        ? "This Google account cannot read the selected property. Choose another property or check its permissions."
-        : "Google denied access to the property list. Reconnect with a Google account that has Search Console access.",
+        ? "This account cannot read the selected property. Choose another property or check its permissions."
+        : "Site access denied. Reconnect with an account that can view your sites.",
     );
   }
   if (!res.ok)
@@ -62,8 +62,8 @@ async function request(token: string, path = "", body?: object) {
       res.status === 401
         ? "Access expired. Connect again."
         : res.status === 429
-          ? "Google quota reached. Try later."
-          : "Google could not load the report (" + res.status + ").",
+          ? "Report quota reached. Try later."
+          : "Could not load the report (" + res.status + ").",
     );
   return res.json();
 }
