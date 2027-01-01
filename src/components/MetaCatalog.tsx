@@ -43,9 +43,9 @@ export default function MetaCatalog() {
     [catalog, setCatalog] = useState("");
   const [items, setItems] = useState<Listing[] | null>(null),
     [offset, page] = useState(0);
-  const [manual, setManual] = useState("");
+  const [revision, refresh] = useState(0);
   const [denied, setDenied] = useState(false);
-  const [lookup, setLookup] = useState(false);
+
   const [order, sort] = useState(0);
   async function login() {
     await signIn("facebook", { redirectTo: "/dashboard#meta" });
@@ -55,6 +55,14 @@ export default function MetaCatalog() {
   useEffect(() => {
     const controller = new AbortController();
     const signal = controller.signal;
+    setBusy(true);
+    setNote("");
+    setCatalogs([]);
+    setBusiness("");
+    setBusinesses([]);
+    setCatalog("");
+    setItems(null);
+    setDenied(false);
     async function load() {
       const status = await call("", "", "", signal);
       if (signal.aborted) return;
@@ -78,12 +86,16 @@ export default function MetaCatalog() {
         if (data.match) {
           setBusiness(data.match.id);
           setCatalogs(data.match.catalogs);
-          if(data.preferred)setCatalog(data.preferred);
+          if (data.preferred) setCatalog(data.preferred);
           else if (data.match.catalogs.length === 1)
             setCatalog(data.match.catalogs[0].id);
         }
-        if(data.restored)setNote("Last catalog verified with Meta.");
-        else if(!data.match&&!data.choices?.length)setNote("Meta did not list any catalogs. Find one by ID to remember it for this account.");
+        if (!data.match && !data.choices?.length)
+          setNote(
+            data.partial
+              ? "Meta could not list your catalogs. Check catalog access or refresh."
+              : "No catalogs shared with Shopes. Review access in Meta and select a catalog.",
+          );
         else if (data.partial && data.match)
           setNote("Some catalogs could not be listed.");
       }
@@ -105,7 +117,7 @@ export default function MetaCatalog() {
       controller.abort();
       window.removeEventListener("pageshow", restore);
     };
-  }, []);
+  }, [revision]);
   async function run(action: string, id = business) {
     setBusy(true);
     setNote("");
@@ -121,27 +133,14 @@ export default function MetaCatalog() {
           throw Error("Could not refresh the connection. Try again.");
         }
       }
-      const data = await call(
-        action,
-        id,
-        action === "lookup" ? manual.trim() : catalog,
-      );
-      if (action === "lookup") {
-        setCatalogs([data]);
-        setBusiness("");
-        setCatalog(data.id);
-        setLookup(false);
-        return;
-      }
+      const data = await call(action, id, action === "scan" ? catalog : "");
       if (action === "connect") {
         window.location.assign(data.url);
         return;
       }
       if (action === "disconnect") {
-        setLookup(false);
         setConnected(false);
         setDenied(false);
-        setManual("");
         setBusinesses([]);
         setBusiness("");
         setCatalogs([]);
@@ -204,7 +203,7 @@ export default function MetaCatalog() {
     setTimeout(() => URL.revokeObjectURL(href), 1000);
   }
   const ready = connected && !denied;
-  const manualMode = lookup || !catalogs.length;
+
   return (
     <section id="meta" aria-busy={busy} className={s.panel}>
       <header className={s.line}>
@@ -230,7 +229,6 @@ export default function MetaCatalog() {
           )}
         </div>
       </header>
-      {ready&&catalog&&<div className={s.line}><strong>{catalogs.find(c=>c.id===catalog)?.name}</strong><span>Catalog ID <code>{catalog}</code></span><button type="button" onClick={async()=>{try{await navigator.clipboard.writeText(catalog);setNote("Catalog ID copied.")}catch{window.prompt("Copy catalog ID",catalog)}}}>Copy ID</button></div>}
       {ready && (!busy || catalogs.length > 0) && (
         <div className={s.line}>
           {businesses.length > 0 && (
@@ -244,12 +242,12 @@ export default function MetaCatalog() {
                 setCatalog("");
                 setCatalogs([]);
                 setItems(null);
-                setLookup(false);
                 setNote("");
                 if (id) void run("catalogs", id);
+                else refresh((v) => v + 1);
               }}
             >
-              <option value="">Choose business</option>
+              <option value="">All loaded businesses</option>
               {businesses.map((b) => (
                 <option key={b.id} value={b.id}>
                   {b.name} · {b.id}
@@ -257,43 +255,23 @@ export default function MetaCatalog() {
               ))}
             </select>
           )}
-          {manualMode ? (
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                if (!busy && /^\d{1,32}$/.test(manual.trim()))
-                  void run("lookup", "");
-              }}
-            >
-              <input
-                aria-label="Catalog ID"
-                placeholder="Catalog ID"
-                inputMode="numeric"
-                maxLength={32}
-                value={manual}
-                onChange={(e) => setManual(e.target.value)}
-                disabled={busy}
-              />
-              <button
-                className={s.primary}
-                disabled={busy || !/^\d{1,32}$/.test(manual.trim())}
-              >
-                Find catalog
-              </button>
-            </form>
-          ) : (
+          {catalogs.length > 0 ? (
             <>
               <select
                 aria-label="Catalog"
+                className={s.picker}
                 value={catalog}
                 disabled={busy}
                 onChange={(e) => {
                   setCatalog(e.target.value);
                   setItems(null);
                   setNote("");
+                  page(0);
                 }}
               >
-                <option value="">Choose catalog</option>
+                <option value="" disabled>
+                  Choose catalog
+                </option>
                 {catalogs.map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.name} · {c.id}
@@ -301,19 +279,47 @@ export default function MetaCatalog() {
                 ))}
               </select>
               <button
+                type="button"
                 className={s.primary}
                 disabled={busy || !catalog}
                 onClick={() => run("scan")}
               >
                 {items ? "Rescan" : "Scan catalog"}
               </button>
+              {catalog && (
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={async () => {
+                    try {
+                      await navigator.clipboard.writeText(catalog);
+                      setNote("Catalog ID copied.");
+                    } catch {
+                      setNote("Catalog ID · " + catalog);
+                    }
+                  }}
+                >
+                  Copy ID
+                </button>
+              )}
             </>
-          )}
-          {!!catalogs.length && (
-            <button disabled={busy} onClick={() => setLookup(!lookup)}>
-              {lookup ? "Cancel" : "Find by ID"}
+          ) : (
+            <button
+              type="button"
+              className={s.primary}
+              disabled={busy}
+              onClick={() => run("connect")}
+            >
+              Review access
             </button>
           )}
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => refresh((v) => v + 1)}
+          >
+            Refresh catalogs
+          </button>
         </div>
       )}
       {(note || (busy && connected)) && (

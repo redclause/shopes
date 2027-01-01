@@ -100,6 +100,55 @@ async function assignedCatalogs(token: string) {
     partial,
   };
 }
+// Some business logins expose selected assets only as granular permission targets.
+// Keep the user credential inside the request body, never in a logged request URL.
+export async function selectedCatalogs(
+  token: string,
+  appId: string,
+  secret: string,
+) {
+  if (!token || !secret || !valid(appId)) throw Error();
+  const batch = await read(
+    new URL(graph),
+    {
+      method: "POST",
+      headers: { Authorization: "Bearer " + appId + "|" + secret },
+      body: new URLSearchParams({
+        batch: JSON.stringify([
+          {
+            method: "GET",
+            relative_url:
+              "debug_token?input_token=" + encodeURIComponent(token),
+          },
+        ]),
+      }),
+    },
+    AbortSignal.timeout(8000),
+  );
+  if (!Array.isArray(batch) || batch[0]?.code !== 200) throw Error();
+  const data = JSON.parse(batch[0].body).data;
+  if (data?.is_valid !== true || String(data.app_id) !== appId) throw Error();
+  const targets = new Set<string>();
+  for (const grant of data.granular_scopes || []) {
+    if (
+      grant?.scope !== "catalog_management" ||
+      !Array.isArray(grant.target_ids)
+    )
+      continue;
+    for (const id of grant.target_ids)
+      if (typeof id === "string" && valid(id)) targets.add(id);
+  }
+  // Only return assets independently verified with this user's own permissions.
+  const ids = [...targets].slice(0, 8);
+  const verified = await Promise.allSettled(
+    ids.map((id) => checkCatalog(token, id)),
+  );
+  const catalogs = verified.flatMap((result) =>
+    result.status === "fulfilled" ? [result.value] : [],
+  );
+  return { catalogs, partial: catalogs.length < targets.size };
+}
+
 export async function checkCatalog(token: string, id: string): Promise<Choice> {
   if (!token || !valid(id)) throw Error();
   const url = new URL(graph + id);
@@ -126,13 +175,19 @@ export async function discover(token: string) {
   const results = await Promise.allSettled(
     batch.map((b) => listAssets(token, b.id)),
   );
-  let match: { id: string; catalogs: Choice[] } | undefined;
+  const catalogs = new Map<string, Choice>();
+  const portfolios = new Set<string>();
   for (const [i, result] of results.entries()) {
-    if (result.status === "fulfilled" && result.value.choices.length) {
-      match = { id: batch[i].id, catalogs: result.value.choices };
-      break;
-    }
+    if (result.status !== "fulfilled" || !result.value.choices.length) continue;
+    portfolios.add(batch[i].id);
+    for (const item of result.value.choices) catalogs.set(item.id, item);
   }
+  const match = catalogs.size
+    ? {
+        id: portfolios.size === 1 ? [...portfolios][0] : "",
+        catalogs: [...catalogs.values()],
+      }
+    : undefined;
   return {
     choices,
     match,

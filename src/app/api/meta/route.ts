@@ -12,6 +12,7 @@ import {
 } from "../../../lib/meta-session";
 import {
   findCatalogs,
+  selectedCatalogs,
   checkCatalog,
   exchangeCode,
   listAssets,
@@ -160,6 +161,14 @@ export async function POST(req: NextRequest) {
           }
         } catch {
           /* Never disclose an unverified ID. */
+        }
+      }
+      if (!match?.catalogs.length) {
+        const selected = await selectedCatalogs(token, config.id, config.appSecret).catch(() => null);
+        if (selected?.catalogs.length) {
+          const catalogs = selected.catalogs;
+          if (catalogs.length === 1) await remember(catalogs[0].id);
+          return json({...data, match: {id: "", catalogs}, partial: selected.partial});
         }
       }
       if (match?.catalogs.length === 1) await remember(match.catalogs[0].id);

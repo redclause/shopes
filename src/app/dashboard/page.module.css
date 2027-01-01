@@ -69,7 +69,7 @@
 }
 .projects form button,
 .search button {
-  background: #1566aa;
+  background: var(--blue);
   color: white;
 }
 .projects a,

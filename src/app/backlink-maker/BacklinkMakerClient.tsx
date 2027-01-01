@@ -311,7 +311,7 @@ export default function BacklinkMakerClient({ userName, userEmail, userImage, si
                             <strong style={{ color: "#18314c", fontSize: 13 }}>{destination.name}{alreadyQueued ? " · already queued" : ""}</strong>
                             <span style={{ color: "#526981", fontSize: 12 }}>{destination.method}</span>
                             <span style={{ color: "#526981", fontSize: 12, lineHeight: 1.6 }}>{destination.guidance}</span>
-                            <span style={{ color: "#915118", fontSize: 11, lineHeight: 1.5 }}>Requirements: {destination.requirements}</span>
+                            <span style={{ color: "var(--blue)", fontSize: 11, lineHeight: 1.5 }}>Requirements: {destination.requirements}</span>
                             <a href={destination.url} target="_blank" rel="noopener noreferrer" className={styles.export} style={{ width: "fit-content", marginTop: 4 }} onClick={(event) => event.stopPropagation()}>Review official workflow <ExternalLink size={12} /></a>
                           </span>
                         </label>
@@ -372,7 +372,7 @@ export default function BacklinkMakerClient({ userName, userEmail, userImage, si
               </select></label>
               <div className={styles.snippetList}>
                 {visibleCatalog.map((site) => <article className={styles.snippet} key={site.id}>
-                  <div className={styles.snippetHead}><div><h3>{site.name} <span style={{ color: "#526981", fontWeight: 500 }}>· {site.category}</span></h3><p>{site.domain} · {site.submissionMethod}</p><p>{site.notes}</p><p style={{ color: "#915118", marginTop: 6 }}>Policy status: needs manual review</p>{site.sourceUrl && <p style={{ marginTop: 6 }}><a href={site.sourceUrl} target="_blank" rel="noopener noreferrer">Source list <ExternalLink size={12} /></a></p>}</div><a className={styles.export} href={site.url} target="_blank" rel="noopener noreferrer">Review site <ExternalLink size={13} /></a></div>
+                  <div className={styles.snippetHead}><div><h3>{site.name} <span style={{ color: "#526981", fontWeight: 500 }}>· {site.category}</span></h3><p>{site.domain} · {site.submissionMethod}</p><p>{site.notes}</p><p style={{ color: "var(--blue)", marginTop: 6 }}>Policy status: needs manual review</p>{site.sourceUrl && <p style={{ marginTop: 6 }}><a href={site.sourceUrl} target="_blank" rel="noopener noreferrer">Source list <ExternalLink size={12} /></a></p>}</div><a className={styles.export} href={site.url} target="_blank" rel="noopener noreferrer">Review site <ExternalLink size={13} /></a></div>
                   <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 10 }}>
                     {site.submissionUrl && <a className={styles.export} href={site.submissionUrl} target="_blank" rel="noopener noreferrer">Open submission page <ExternalLink size={13} /></a>}
                     <button type="button" className={styles.export} onClick={() => { setSelectedSiteId(site.id); setSelectedSubmissionUrl(site.submissionUrl || ""); setSubmissionNote(site.notes); }}>{selectedSiteId === site.id ? "Selected for tracker" : "Prepare manual workflow"}</button>

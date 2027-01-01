@@ -221,8 +221,8 @@ form.sourceCard {
   color: #1261ae;
 }
 .recommended {
-  background: #fff3de;
-  color: #955009;
+  background: #e9f4ff;
+  color: var(--blue);
 }
 .critical,
 .optional,

@@ -29,11 +29,14 @@ async function call(action: string, service?: Service, code?: string) {
   if (!r.ok) throw Error(d.message || "Could not load connections.");
   return d;
 }
-export function useConnections(enabled=true) {
+export function useConnections(enabled = true) {
   const [status, set] = useState<Status | null>(null),
     [error, warn] = useState("");
   useEffect(() => {
-    if(!enabled){set(null);return;}
+    if (!enabled) {
+      set(null);
+      return;
+    }
     let active = true;
     function reload() {
       call("status")
@@ -56,8 +59,7 @@ export function useConnections(enabled=true) {
   }, [enabled]);
   return { status, error };
 }
-export function Connections() {
-  const { status, error } = useConnections();
+function useConsent() {
   const [message, say] = useState(""),
     [client, ready] = useState(""),
     [busy, wait] = useState(false),
@@ -67,7 +69,8 @@ export function Connections() {
     fetch("/api/google-client-config")
       .then((r) => r.json())
       .then((d) => {
-        if (!active || !d.clientId) return;
+        if (!active) return;
+        if (!d.clientId) return say("Google connection unavailable.");
         enable(!!d.adsPlanner);
         if (google()?.initCodeClient) {
           ready(d.clientId);
@@ -96,7 +99,9 @@ export function Connections() {
           ? "Disconnected from this workspace."
           : "Connection saved.",
       );
-      window.dispatchEvent(new Event("connections:update"));
+      window.dispatchEvent(
+        new CustomEvent("connections:update", { detail: s }),
+      );
     } catch (e) {
       say(e instanceof Error ? e.message : "Please try again.");
     } finally {
@@ -129,6 +134,30 @@ export function Connections() {
       fail();
     }
   }
+  return { message, client, busy, enabled, connect, change };
+}
+
+export function SearchGrant({ renew = false }: { renew?: boolean }) {
+  const { message, client, busy, connect } = useConsent();
+  return (
+    <div className="searchGrant">
+      <button
+        type="button"
+        disabled={!client || busy}
+        onClick={() => connect("search")}
+      >
+        {busy ? "Connecting…" : renew ? "Renew access" : "Show my sites"}
+      </button>
+      <span role="status">
+        {message || "Allow read-only access to Search Console."}
+      </span>
+    </div>
+  );
+}
+
+export function Connections() {
+  const { status, error } = useConnections();
+  const { message, client, busy, enabled, connect, change } = useConsent();
   return (
     <div className="paper">
       <h2>Google connections</h2>

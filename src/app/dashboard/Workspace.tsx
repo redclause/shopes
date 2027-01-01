@@ -26,6 +26,8 @@ export default function Workspace({
     projects: "Projects",
     meta: "Meta catalog",
     search: "Search Console",
+    brand: "Brand Radar",
+    ai: "Generative AI",
     rank: "Rank Tracker",
     explorer: "Site Explorer",
     integrations: "Settings / Integrations",
@@ -66,7 +68,7 @@ export default function Workspace({
         <div hidden={!["audits", "explorer", "meta"].includes(view)}>{children}</div>
         <div hidden={view !== "projects"}>{projects}</div>
         <div
-          hidden={!["search", "overview", "rank", "explorer"].includes(view)}
+          hidden={!["search", "overview", "rank", "explorer", "brand", "ai"].includes(view)}
         >
           {search}
         </div>

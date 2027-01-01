@@ -9,8 +9,8 @@ export type Metric = {
   unit?: string;
 };
 export const organic: Metric[] = [
-  { key: "clicks", label: "Organic clicks", color: "#156cd5" },
-  { key: "impressions", label: "Impressions", color: "#eb8124" },
+  { key: "clicks", label: "Organic clicks", color: "#193655" },
+  { key: "impressions", label: "Impressions", color: "var(--blue)" },
   { key: "ctr", label: "CTR", color: "#008579", unit: "%" },
   { key: "position", label: "Avg. position", color: "#8955cb" },
 ];

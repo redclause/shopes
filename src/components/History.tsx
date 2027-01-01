@@ -32,8 +32,8 @@ type Payload = {
 };
 type Report = { history: RecordData[]; events: RecordData[] };
 const metrics: Metric[] = [
-  { key: "links", label: "Verified backlinks", color: "#126ccc" },
-  { key: "domains", label: "Referring domains", color: "#e58221" },
+  { key: "links", label: "Verified backlinks", color: "#193655" },
+  { key: "domains", label: "Referring domains", color: "var(--blue)" },
   { key: "health", label: "Site health", color: "#0b9284", unit: "%" },
   { key: "products", label: "Tracked products", color: "#7652c8" },
   { key: "issues", label: "Product issues", color: "#ce4959" },

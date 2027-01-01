@@ -76,7 +76,7 @@
 .summaryCard:nth-child(2) strong,
 .warning,
 .warn {
-  color: #955009;
+  color: var(--blue);
 }
 .summaryCard:last-child strong,
 .error {

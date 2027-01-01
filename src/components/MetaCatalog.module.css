@@ -7,7 +7,6 @@
   scroll-margin-top: 140px;
 }
 .line,
-.panel form,
 .panel button,
 .line label {
   display: flex;
@@ -56,23 +55,23 @@
   cursor: default;
 }
 .panel .connect {
-  background: #166ac1;
-  border-color: #166ac1;
+  background: var(--blue);
+  border-color: var(--blue);
   color: white;
   font-weight: bold;
   padding-inline: 18px;
 }
 .panel .connect:hover {
-  background: #0d5399;
+  background: #0b5299;
 }
 .panel .primary {
   background: var(--accent);
-  border-color: #ee7826;
-  color: #311b08;
+  border-color: var(--blue);
+  color: #fff;
   font-weight: bold;
 }
 .panel .primary:hover {
-  background: #ff9e5e;
+  background: #0b5299;
 }
 .badge {
   color: #126847;
@@ -139,7 +138,7 @@
   background: #e0574e;
 }
 .metrics button:nth-child(4) i {
-  background: #efa329;
+  background: var(--blue);
 }
 .line label {
   position: relative;
@@ -206,7 +205,6 @@
     order: 3;
     width: 100%;
   }
-  .panel form,
   .line label {
     min-width: 0;
     width: 100%;
@@ -221,4 +219,11 @@
   .line input[type="search"] {
     width: 100%;
   }
+}
+
+.panel .picker {
+  min-width: 0;
+  flex: 1 1 240px;
+  max-width: min(100%, 470px);
+  text-overflow: ellipsis;
 }

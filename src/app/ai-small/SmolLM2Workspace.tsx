@@ -113,7 +113,7 @@ export default function SmolLM2Workspace() {
                 color:
                   title.length >= 30 && title.length <= 60
                     ? "#137052"
-                    : "#965007",
+                    : "var(--blue)",
               }}
             >
               {title.length <= 60 ? "Typical title length" : "May be truncated"}
@@ -139,7 +139,7 @@ export default function SmolLM2Workspace() {
                 color:
                   description.length >= 120 && description.length <= 160
                     ? "#137052"
-                    : "#965007",
+                    : "var(--blue)",
               }}
             >
               {description.length <= 160
@@ -162,7 +162,7 @@ export default function SmolLM2Workspace() {
           />
           <div className={styles.promptMeta}>
             <span>Use the canonical URL you intend to publish.</span>
-            <span style={{ color: analysis.validUrl ? "#137052" : "#965007" }}>
+            <span style={{ color: analysis.validUrl ? "#137052" : "var(--blue)" }}>
               {analysis.validUrl
                 ? "Valid URL format"
                 : "Enter a full http(s) URL"}
@@ -274,7 +274,7 @@ export default function SmolLM2Workspace() {
                 >
                   <span
                     style={{
-                      color: item.ok ? "#137052" : "#965007",
+                      color: item.ok ? "#137052" : "var(--blue)",
                       flexShrink: 0,
                       paddingTop: 1,
                     }}
