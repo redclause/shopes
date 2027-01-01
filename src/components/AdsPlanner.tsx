@@ -17,6 +17,7 @@ export function AdsPlanner({ authorize }: { authorize: Authorize }) {
   const [connected, connect] = useState(false),
     [busy, wait] = useState(false),
     [error, warn] = useState("");
+  const [filter,search]=useState(""),[order,sort]=useState("volume");
   const [plan, show] = useState<Plan | null>(null),
     [chosen, pick] = useState<string[]>([]);
   const [input, edit] = useState<PlanInput>({
@@ -40,13 +41,13 @@ export function AdsPlanner({ authorize }: { authorize: Authorize }) {
     connect(false);
     wait(false);
     warn("");
-    show(null);
+    show(null);search("");
     pick([]);
     edit((old) => ({ ...old, customer: "", manager: "", url: "", seed: "" }));
   }
   function change(key: keyof PlanInput, value: string) {
     edit((old) => ({ ...old, [key]: value }));
-    show(null);
+    show(null);search("");
     pick([]);
     warn("");
   }
@@ -68,7 +69,7 @@ export function AdsPlanner({ authorize }: { authorize: Authorize }) {
   async function run() {
     const id = ++current.current;
     warn("");
-    show(null);
+    show(null);search("");
     pick([]);
     try {
       planRequest(input);
@@ -106,6 +107,7 @@ export function AdsPlanner({ authorize }: { authorize: Authorize }) {
       if (id === current.current) wait(false);
     }
   }
+  const ideas=(plan?.rows||[]).filter(r=>r.keyword.toLowerCase().includes(filter.trim().toLowerCase())).sort((a,b)=>order==="name"?a.keyword.localeCompare(b.keyword):order==="cpc"?(b.cpc??-1)-(a.cpc??-1):(b.volume??-1)-(a.volume??-1));
   const price = (value: number | null) =>
     value === null
       ? "N/A"
@@ -226,6 +228,7 @@ export function AdsPlanner({ authorize }: { authorize: Authorize }) {
             <p>Google returned no ideas. Try another phrase or market.</p>
           ) : (
             <>
+              <div className={s.tools}><label>Filter ideas<input type="search" value={filter} onChange={e=>search(e.target.value)}/></label><label>Sort by<select value={order} onChange={e=>sort(e.target.value)}><option value="volume">Monthly searches</option><option value="cpc">Average CPC</option><option value="name">Keyword</option></select></label><span>{ideas.length} ideas</span></div>
               <div className={s.scroll}>
                 <table>
                   <thead>
@@ -235,6 +238,7 @@ export function AdsPlanner({ authorize }: { authorize: Authorize }) {
                         "Keyword",
                         "Avg. monthly searches",
                         "Ad competition",
+                        "Avg. CPC ("+plan.currency+")",
                         "Low bid",
                         "High bid",
                         "Monthly history",
@@ -244,7 +248,7 @@ export function AdsPlanner({ authorize }: { authorize: Authorize }) {
                     </tr>
                   </thead>
                   <tbody>
-                    {plan.rows.map((r) => (
+                    {ideas.map((r) => (
                       <tr key={r.keyword}>
                         <td>
                           <input
@@ -263,7 +267,7 @@ export function AdsPlanner({ authorize }: { authorize: Authorize }) {
                         <td>{r.keyword}</td>
                         <td>{r.volume ?? "N/A"}</td>
                         <td>{r.competition ?? "N/A"}</td>
-                        <td>{price(r.low)}</td>
+                        <td>{price(r.cpc)}</td><td>{price(r.low)}</td>
                         <td>{price(r.high)}</td>
                         <td>
                           {r.history.length ? (

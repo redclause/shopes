@@ -1,3 +1,4 @@
+import {internal,rules,sitemap} from "../../../lib/crawl";
 import { productChecks, productLinks, publicCatalog } from "../../../lib/store-page";
 import { fetchPublicHtml } from "../../../lib/audit/cloudflare-transport";
 import { NextResponse } from "next/server";
@@ -114,13 +115,35 @@ export async function POST(request: Request) {
   }
 
   try {
-    const body = await request.json() as { url?: unknown; store?: boolean };
+    const body = await request.json() as { url?: unknown; store?: boolean; mode?:string };
     if (typeof body.url !== "string" || body.url.trim().length === 0 || body.url.length > 2_048) {
       return NextResponse.json({ error: "Enter a website URL up to 2,048 characters long." }, { status: 400 });
     }
     const initial = new URL(body.url.trim().includes("://") ? body.url.trim() : "https://" + body.url.trim());
-    const fetched = await fetchPublicHtml(initial.toString());
+    if (body.mode==="robots"||body.mode==="sitemap"){
+      const file=await fetchPublicHtml(body.mode==="robots"?initial.origin+"/robots.txt":initial.href,body.mode);
+      return NextResponse.json(body.mode==="robots"?rules(file.html):sitemap(file.html,file.finalUrl),{headers:{"Cache-Control":"no-store"}});
+    }
+    const fetched = await fetchPublicHtml(initial.toString(),body.mode==="crawl"?"crawl":"html");
     const findings = auditHtml(fetched.html, fetched.status, fetched.finalUrl, body.store === true);
+    if(body.mode==="crawl"){
+      const html=fetched.html.replace(/<!--[\s\S]*?-->|<script\b[^>]*>[\s\S]*?<\/script\s*>/gi,"");
+      const links=new Set<string>();
+      for(const m of html.matchAll(/<a\b[^>]*>/gi)){
+        const link=internal(attributes(m[0]).href||"",fetched.finalUrl);
+        if(link)links.add(link);
+        if(links.size>=150)break;
+      }
+      const title=cleanText(html.match(/<title\b[^>]*>([\s\S]*?)<\/title\s*>/i)?.[1]||"").slice(0,180);
+      const description=(Array.from(html.matchAll(/<meta\b[^>]*>/gi),m=>attributes(m[0])).find(x=>x.name?.toLowerCase()==="description")?.content||"").slice(0,180);
+      const good=fetched.status>=200&&fetched.status<300;
+      const row={url:initial.href,title,description,status:fetched.status,
+      passed:good?findings.filter(f=>f.status==="pass").length:0,
+      warnings:good?findings.filter(f=>f.status==="warning").length:0,
+      errors:good?findings.filter(f=>f.status==="error").length:1,
+      issues:good?findings.filter(f=>f.status!=="pass").map(f=>f.title).join(", ").slice(0,500):"HTTP "+fetched.status};
+      return NextResponse.json({row,links:good?[...links]:[]},{headers:{"Cache-Control":"no-store"}});
+    }
     const productPages = body.store === true && fetched.status === 200
       ? productLinks((fetched.html.replace(/<!--[\s\S]*?-->|<script\b[^>]*>[\s\S]*?<\/script\s*>/gi, "").match(/<a\b[^>]*>/gi) || []).map(tag => attributes(tag).href), fetched.finalUrl)
       : undefined;
@@ -141,7 +164,7 @@ export async function POST(request: Request) {
         "This is a bounded single-page HTML audit, not a full-site crawl.",
         "JavaScript-rendered content, HTTP response headers, robots.txt, and linked pages are not audited.",
         "Title and description character ranges are guidance, not ranking guarantees.",
-        "Results are not saved because persistent project storage has not been connected.",
+        "Use Site crawl to save a report to your account.",
       ],
     }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {

@@ -42,6 +42,7 @@ export async function performanceReport(
   site: string,
   days: number,
   filter: string,
+  country="",
 ) {
   const date = (offset: number) =>
     new Intl.DateTimeFormat("sv-SE", {
@@ -61,21 +62,10 @@ export async function performanceReport(
       dimensions: ["query"],
       type: "web",
       rowLimit: 25000,
-      ...(filter
-        ? {
-            dimensionFilterGroups: [
-              {
-                filters: [
-                  {
-                    dimension: "query",
-                    operator: "contains",
-                    expression: filter,
-                  },
-                ],
-              },
-            ],
-          }
-        : {}),
+      ...(filter||country?{dimensionFilterGroups:[{filters:[
+        ...(filter?[{dimension:"query",operator:"contains",expression:filter}]:[]),
+        ...(country?[{dimension:"country",operator:"equals",expression:country}]:[])
+      ]}]}:{}),
     },
   );
   return {
@@ -105,6 +95,7 @@ export async function queryPages(
   site: string,
   dates: { startDate: string; endDate: string },
   query: string,
+  country="",
 ) {
   const data = await request(
     token,
@@ -119,6 +110,7 @@ export async function queryPages(
         {
           filters: [
             { dimension: "query", operator: "equals", expression: query },
+            ...(country?[{dimension:"country",operator:"equals",expression:country}]:[]),
           ],
         },
       ],

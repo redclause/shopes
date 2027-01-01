@@ -32,6 +32,7 @@ function run(source) {
 test("generated Shopes config disables workers.dev and preview URLs", () => {
   const x = run(sample());
   assert.equal(x.status, 0, x.error);
+  assert.match(x.output, /SHOPES_DB: shopesBindings.d1/);
   assert.match(x.output, /workersDev: false/);
   assert.match(x.output, /previewUrls: false/);
   assert.match(x.output, /name: "shopes"/);
@@ -41,6 +42,7 @@ test("existing true flags are forced false with no duplication", () => {
   assert.equal(x.status, 0, x.error);
   assert.equal((x.output.match(/workersDev:/g) || []).length, 1);
   assert.equal((x.output.match(/previewUrls:/g) || []).length, 1);
+  assert.match(x.output, /SHOPES_DB: shopesBindings.d1/);
   assert.match(x.output, /workersDev: false/);
   assert.match(x.output, /previewUrls: false/);
 });

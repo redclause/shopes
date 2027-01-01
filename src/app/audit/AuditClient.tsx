@@ -1,4 +1,5 @@
 "use client";
+import SiteAudit from "./SiteAudit";
 import { SiteHeader, SiteFooter } from "../../components/SiteChrome";
 
 import { FormEvent, useEffect, useState } from "react";
@@ -33,6 +34,7 @@ function formatTime(value: string): string {
 
 export default function AuditClient({ userName, userEmail, userImage, signOutAction }: { userName: string; userEmail: string; userImage?: string | null; signOutAction: () => Promise<void> }) {
   const { t } = useShopesTranslation();
+  const [site,switchMode]=useState(true);
   const [url, setUrl] = useState("");
   const [result, setResult] = useState<AuditResult | null>(null);
   const [error, setError] = useState("");
@@ -42,7 +44,7 @@ export default function AuditClient({ userName, userEmail, userImage, signOutAct
 
   useEffect(() => {
     const requestedUrl = new URLSearchParams(window.location.search).get("url");
-    if (requestedUrl) setUrl(requestedUrl);
+    if (requestedUrl){setUrl(requestedUrl);switchMode(new URLSearchParams(window.location.search).get("mode")==="site")}
   }, []);
 
   const visibleFindings = result?.findings.filter((finding) => statusFilter === "all" || finding.status === statusFilter) ?? [];
@@ -122,7 +124,8 @@ export default function AuditClient({ userName, userEmail, userImage, signOutAct
   }
 
   return (
-    <><SiteHeader active="/audit" menu={<UserMenu name={userName} email={userEmail} image={userImage} signOutAction={signOutAction} />}/><main className="work"><h1>Site Audit</h1>
+    <><SiteHeader active="/audit" menu={<UserMenu name={userName} email={userEmail} image={userImage} signOutAction={signOutAction} />}/><main className="work"><h1>Site Audit</h1><nav className="tool-tabs" aria-label="Audit type"><button aria-pressed={site} onClick={()=>switchMode(true)}>Site crawl</button><button aria-pressed={!site} onClick={()=>switchMode(false)}>Single page</button></nav>
+<div hidden={!site}><SiteAudit url={url} edit={setUrl}/></div><div hidden={site}>
 <section className={styles.formCard} aria-label="Start a new audit"><form onSubmit={runAudit} className={styles.form}>
             <label htmlFor="website-url">Website URL</label>
             <div className={styles.inputRow}>
@@ -175,7 +178,7 @@ export default function AuditClient({ userName, userEmail, userImage, signOutAct
         )}
 
         <aside className={styles.securityNote}><ShieldCheck size={17} /><p><strong>Built with request limits.</strong> The audit blocks private and reserved IP ranges, rechecks redirects, pins the request to a validated public address, and limits redirects, time, and HTML size.</p></aside>
-      </main><SiteFooter/></>
+      </div></main><SiteFooter/></>
   );
 }
 

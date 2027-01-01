@@ -158,7 +158,10 @@ try {
       "facebook",
     );
   }
+  assert.equal((await call("/api/workspace")).status,401);
   await facebookLogin("profile-only");
+  const owner = (await call("/api/auth/session")).json().workspace;
+  assert.match(owner,/^[0-9a-f]{64}$/);
   assert.equal((await call("/dashboard")).status, 200);
   assert.equal((await call("/api/meta", "discover")).json().denied, true);
   const optional = new URL((await call("/api/meta", "connect")).json().url);
@@ -176,6 +179,7 @@ try {
   assert.equal((await call("/dashboard")).status, 200);
   jar = {};
   await facebookLogin("mock");
+  assert.equal((await call("/api/auth/session")).json().workspace,owner);
   assert.equal((await call("/api/meta")).json().connected, true);
   assert.equal(
     (await call("/api/meta", "discover")).json().match.catalogs[0].id,

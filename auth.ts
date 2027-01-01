@@ -168,12 +168,19 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     }),
   ],
   callbacks: {
-    async jwt({ token, account }) {
+    async jwt({ token, account, user }) {
       // The Auth.js session endpoint persists this per-session key for sessions predating Meta support.
       if (!account && token.sub && !token.shopesSession) token.shopesSession = crypto.randomUUID();
       if (account) {
         const key = crypto.randomUUID();
         token.shopesSession = key;
+        // Auth.js may generate a new local user ID on each OAuth login.
+        const provider = account.provider === "facebook" ? "facebook" : "google";
+        const subject = account.provider === "google-one-tap" ? user?.id : account.providerAccountId;
+        if (subject) {
+          const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(provider + ":" + subject));
+          token.workspace = Array.from(new Uint8Array(digest), n => n.toString(16).padStart(2, "0")).join("");
+        }
         token.loginProvider = account.provider === "facebook" ? "facebook" : "google";
         if (account.provider === "facebook" && account.access_token) {
           const ttl = account.expires_at ? account.expires_at - Date.now() / 1000 : 3600;
@@ -188,7 +195,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       return token;
     },
     session({ session, token }) {
-      return { ...session, shopesSession: token.shopesSession, loginProvider: token.loginProvider };
+      return { ...session, workspace: token.workspace, shopesSession: token.shopesSession, loginProvider: token.loginProvider };
     },
   },
   session: {

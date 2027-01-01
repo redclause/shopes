@@ -1,4 +1,5 @@
 "use client";
+import { SaveReport } from "./AccountProjects";
 import { useState, useRef, useMemo, useEffect, type ReactNode } from "react";
 import {
   catalog,
@@ -160,6 +161,7 @@ function googleAuth(): GoogleOAuth | undefined {
 export function QueryReport({ dashboard = false }: { dashboard?: boolean }) {
   const detailRef = useRef<HTMLDivElement>(null);
   const [segment, setSegment] = useState("all");
+  const [country,target]=useState("");
   const [dates, setDates] = useState<{
     startDate: string;
     endDate: string;
@@ -177,7 +179,7 @@ export function QueryReport({ dashboard = false }: { dashboard?: boolean }) {
     warn("");
     setDetail(null);
     try {
-      const pages = await queryPages(token.current, site, dates, query);
+      const pages = await queryPages(token.current, site, dates, query,country);
       setDetail({ query, pages });
     } catch (e) {
       warn(String(e));
@@ -285,7 +287,7 @@ export function QueryReport({ dashboard = false }: { dashboard?: boolean }) {
       fail();
     }
   }
-  async function run(property = site, windowDays = days, phrase = seed.trim()) {
+  async function run(property = site, windowDays = days, phrase = seed.trim(),market=country) {
     wait(true);
     warn("");
     clearDetails();
@@ -297,14 +299,14 @@ export function QueryReport({ dashboard = false }: { dashboard?: boolean }) {
         token.current,
         property,
         windowDays,
-        phrase,
+        phrase,market,
       );
       setDates({ startDate: report.startDate, endDate: report.endDate });
       show(report.rows);
       describe(
         [
           "Google Search Console",
-          property,
+          property,market,
           report.startDate + " – " + report.endDate,
           phrase,
           new Date().toISOString(),
@@ -423,6 +425,7 @@ export function QueryReport({ dashboard = false }: { dashboard?: boolean }) {
                 ))}
               </select>
             </label>
+            <label>Country<select disabled={busy} value={country} onChange={e=>{target(e.target.value);void run(site,days,seed.trim(),e.target.value)}}>{Object.entries({"":"All countries",geo:"Georgia",usa:"United States",gbr:"United Kingdom",can:"Canada",aus:"Australia",deu:"Germany",fra:"France",esp:"Spain"}).map(([id,name])=><option key={id} value={id}>{name}</option>)}</select></label>
             <label>
               Query contains
               <input
@@ -443,6 +446,7 @@ export function QueryReport({ dashboard = false }: { dashboard?: boolean }) {
         {source && (
           <>
             <p>{source}</p>
+            {site&&dates&&visible.length>0&&<SaveReport property={site} kind="search" items={visible} period={dates.startDate+" – "+dates.endDate+(country?" "+country:"")}/>}
             {dates && rows.length > 0 && (
               <p>Select a query to see its landing pages for this period.</p>
             )}

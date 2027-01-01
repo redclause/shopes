@@ -1,4 +1,5 @@
 import StoreScan from "../../components/StoreScan";
+import AccountProjects from "../../components/AccountProjects";
 import MetaCatalog from "../../components/MetaCatalog";
 import { metaConfig, metaCookie, flowCookie } from "../../lib/meta-session";
 import type { Metadata } from "next";
@@ -52,7 +53,7 @@ export default async function DashboardPage() {
         />
       }
       search={<QueryReport dashboard />}
-      projects={<WorkspaceProjects />}
+      projects={<><AccountProjects/><details><summary>On this device</summary><WorkspaceProjects /></details></>}
       meta={metaConfig() ? <MetaCatalog /> : null}
     >
       <StoreScan metaEnabled={Boolean(metaConfig())} />

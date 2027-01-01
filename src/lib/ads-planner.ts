@@ -85,6 +85,7 @@ export function planRequest(input: PlanInput) {
       keywordPlanNetwork: "GOOGLE_SEARCH",
       includeAdultKeywords: false,
       pageSize: 100,
+      historicalMetricsOptions:{includeAverageCpc:true},
       ...(url
         ? keywords.length
           ? { keywordAndUrlSeed: { keywords, url } }
@@ -108,6 +109,7 @@ type Idea = {
   text: string;
   keywordIdeaMetrics?: {
     avgMonthlySearches?: Metric;
+    averageCpcMicros?:Metric;
     competition?: string;
     lowTopOfPageBidMicros?: Metric;
     highTopOfPageBidMicros?: Metric;
@@ -146,6 +148,7 @@ export function report(results: Idea[], currency: string) {
       return {
         keyword: r.text,
         volume: number(m?.avgMonthlySearches),
+        cpc:bid(m?.averageCpcMicros),
         competition:
           m?.competition && ["LOW", "MEDIUM", "HIGH"].includes(m.competition)
             ? m.competition

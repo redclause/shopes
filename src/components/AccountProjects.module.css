@@ -1,0 +1,94 @@
+.panel {
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  font-size: 13px;
+  margin: 16px 0;
+  overflow-wrap: anywhere;
+}
+.head,
+.actions,
+.panel form {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.head,
+.panel form,
+.panel p,
+.history,
+.panel > span:not(:empty) {
+  padding: 12px 16px;
+  display: flex;
+}
+.head {
+  justify-content: space-between;
+}
+.head h2 {
+  font-size: 17px;
+}
+.panel form {
+  align-items: end;
+  background: #f5f8fb;
+}
+.panel label {
+  display: grid;
+  gap: 5px;
+  flex: 1;
+  min-width: min(165px, 100%);
+}
+.panel :is(input, button, select),
+.actions button,
+.actions select {
+  border: 1px solid #c4ced8;
+  background: white;
+  border-radius: 4px;
+  padding: 7px 10px;
+  max-width: 100%;
+  font-size: 13px;
+  color: var(--ink);
+}
+.head button,
+.panel form button {
+  background: var(--blue);
+  color: white;
+}
+.panel button:hover {
+  border-color: var(--blue);
+}
+.scroll {
+  overflow: auto;
+  max-height: 490px;
+}
+.panel table {
+  width: 100%;
+  border-collapse: collapse;
+  min-width: 760px;
+  text-align: left;
+}
+.panel th,
+.panel td {
+  padding: 10px 16px;
+  border-block: 1px solid var(--line);
+  max-width: 360px;
+}
+.panel th {
+  background: #f5f8fb;
+  position: sticky;
+  top: 0;
+}
+.panel p {
+  font-size: 12px;
+  color: var(--muted);
+}
+.panel a,
+.actions a {
+  color: var(--blue);
+}
+.history {
+  border-top: 2px solid var(--blue);
+}
+.actions {
+  margin: 8px 0;
+}
