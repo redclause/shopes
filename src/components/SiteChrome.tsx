@@ -1,3 +1,5 @@
+"use client";
+import { tools, Controls, useScope } from "./Scope";
 import type { ReactNode } from "react";
 import ShopesBrand from "./ShopesBrand";
 import { Menu } from "lucide-react";
@@ -12,60 +14,68 @@ export function SiteHeader({
   menu?: ReactNode;
   keywords?: string;
 }) {
-  const tools = [
-    ["/dashboard", "Dashboard"],
-    ["/audit", "Site Audit"],
-    ["/keyword-research", keywords],
-    ["/product-intelligence", "Product Intelligence"],
-    ["/backlink-maker", "Backlinks"],
-  ];
+  const { state } = useScope();
+  const here =
+    active === "/dashboard" && ["rank", "explorer"].includes(state.hash)
+      ? active + "#" + state.hash
+      : active;
   return (
-    <header className={s.bar}>
-      <div className={s.row}>
-        <ShopesBrand />
-        <details className={s.mobile}>
-          <summary aria-label="Navigation">
-            <Menu size={23} />
-          </summary>
-          <nav aria-label="Navigation">
-            {[
-              ...tools,
-              ["/shops", "Shop Directory"],
-              ["/ai-small", "Snippet Preview"],
-              ["/blog", "Blog"],
-            ].map(([href, name]) => (
+    <>
+      <header className={s.bar}>
+        <div className={s.row}>
+          <ShopesBrand />
+          <details className={s.mobile}>
+            <summary aria-label="Navigation">
+              <Menu size={23} />
+            </summary>
+            <nav
+              aria-label="Navigation"
+              onClick={(e) =>
+                e.currentTarget.closest("details")?.removeAttribute("open")
+              }
+            >
+              {[
+                ...tools,
+                ["/shops", "Shop Directory"],
+                ["/ai-small", "Snippet Preview"],
+                ["/blog", "Blog"],
+              ].map(([href, name]) => (
+                <a
+                  key={href}
+                  href={href}
+                  aria-current={here === href ? "page" : undefined}
+                >
+                  {name}
+                </a>
+              ))}
+            </nav>
+          </details>
+          <nav aria-label="Tools" className={s.desktop}>
+            {tools.map(([href, name]) => (
               <a
                 key={href}
-                href={href}
-                aria-current={active === href ? "page" : undefined}
+                href={
+                  href === active && active === "/dashboard"
+                    ? "#overview"
+                    : href
+                }
+                aria-current={here === href ? "page" : undefined}
               >
                 {name}
               </a>
             ))}
           </nav>
-        </details>
-        <nav aria-label="Tools" className={s.desktop}>
-          {tools.map(([href, name]) => (
-            <a
-              key={href}
-              href={
-                href === active && active === "/dashboard" ? "#overview" : href
-              }
-              aria-current={active === href ? "page" : undefined}
-            >
-              {name}
-            </a>
-          ))}
-        </nav>
-        <div className={s.user}>
-          {menu ?? (
-            <a href="/dashboard" className="account-link">
-              My account
-            </a>
-          )}
+          <div className={s.user}>
+            {menu ?? (
+              <a href="/dashboard" className="account-link">
+                My account
+              </a>
+            )}
+          </div>
         </div>
-      </div>
-    </header>
+      </header>
+      <Controls active={active} />
+    </>
   );
 }
 export function SiteFooter() {

@@ -1,4 +1,6 @@
 "use client";
+import {SaveObservation} from "./History";
+import {buildRecommendations} from "../lib/product-intelligence";
 import { scoreProduct, type ProductData } from "../lib/product-intelligence";
 import { csvText, gap } from "../lib/product-page";
 import s from "./Analysis.module.css";
@@ -82,6 +84,7 @@ export function Comparison({
         <h2>
           {competitors.length ? "Competitor comparison" : "Listing details"}
         </h2>
+        <SaveObservation key={checked} kind="product" host={hosts[0]} data={{title:product.title||"",url:new URL(product.url!).origin+new URL(product.url!).pathname,price:product.price??null,currency:product.currency||"",availability:product.availability||"",issues:buildRecommendations(product).length,score:scoreProduct(product).overall}}/>
         <button
           onClick={() =>
             download("listings", [

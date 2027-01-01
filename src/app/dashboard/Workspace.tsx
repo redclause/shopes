@@ -1,10 +1,13 @@
 "use client";
 import { useState, useEffect, type ReactNode } from "react";
 import { SiteHeader, SiteFooter } from "../../components/SiteChrome";
-import s from "./page.module.css";
+import { Connections } from "../../components/Connections";
+import History from "../../components/History";
+import { useScope } from "../../components/Scope";
 
 export default function Workspace({
   keywords,
+  account,
   menu,
   children,
   projects,
@@ -12,76 +15,79 @@ export default function Workspace({
   meta,
 }: {
   keywords: string;
+  account: ReactNode;
   menu: ReactNode;
   children: ReactNode;
   projects: ReactNode;
   search: ReactNode;
   meta: ReactNode;
 }) {
-  const [view, setView] = useState("overview");
+  const { state } = useScope();
+  const titles: Record<string, string> = {
+    overview: "Dashboard",
+    projects: "Projects",
+    meta: "Meta catalog",
+    search: "Search Console",
+    rank: "Rank Tracker",
+    explorer: "Site Explorer",
+    integrations: "Settings / Integrations",
+    account: "My account",
+    audits: "Scan a store",
+    history: "Project history",
+  };
+  const view = Object.hasOwn(titles, state.hash) ? state.hash : "overview";
   useEffect(() => {
-    function navigate() {
-      const hash = window.location.hash.slice(1);
-      setView(
-        hash === "projects" || hash === "search" || (hash === "meta" && meta)
-          ? hash
-          : "overview",
-      );
-      window.scrollTo(0, 0);
-    }
     function scan() {
       window.location.hash = "audits";
-      setView("overview");
     }
-    navigate();
-    window.addEventListener("hashchange", navigate);
     window.addEventListener("shopes:scan-project", scan);
-    return () => {
-      window.removeEventListener("hashchange", navigate);
-      window.removeEventListener("shopes:scan-project", scan);
-    };
-  }, [meta]);
-  const tabs = [
-    ["overview", "Overview"],
-    ["projects", "Projects"],
-    ["search", "Search Console"],
-    ...(meta ? [["meta", "Meta catalog"]] : []),
-  ];
+    return () => window.removeEventListener("shopes:scan-project", scan);
+  }, []);
+  useEffect(() => {
+    window.scrollTo(0, 0);
+    if (view === "explorer" && state.domain)
+      window.dispatchEvent(
+        new CustomEvent("shopes:fill", { detail: state.domain }),
+      );
+  }, [view, state.domain]);
   return (
-    <main className={s.shell}>
+    <>
       <SiteHeader active="/dashboard" menu={menu} keywords={keywords} />
-      <div className={s.sub}>
-        <nav className={s.row} aria-label="Workspace">
-          {tabs.map(([key, label]) => (
-            <a
-              key={key}
-              href={"#" + key}
-              aria-current={view === key ? "page" : undefined}
-            >
-              {label}
-            </a>
-          ))}
-        </nav>
-      </div>
-      <div className={s.body}>
-        <h1>
-          {view === "overview"
-            ? "Dashboard"
-            : tabs.find(([key]) => key === view)?.[1]}
-        </h1>
-        <div hidden={view !== "overview"}>{children}</div>
+      <main className="work">
+        <h1>{titles[view]}</h1>
+        {["overview", "explorer", "rank", "history"].includes(view) && (
+          <History key={state.project?.id || "none"} view={view} />
+        )}
+        {view === "explorer" && (
+          <div className="line">
+            <a href="/product-intelligence#compare">Compare listings →</a>
+            <a href="/backlink-maker">Referring pages →</a>
+            <a href="/dashboard#projects">Technical issues →</a>
+          </div>
+        )}
+        <div hidden={!["audits", "explorer"].includes(view)}>{children}</div>
+        <div hidden={view !== "projects"}>{projects}</div>
         <div
-          className={s.projects}
-          hidden={view !== "projects" && view !== "overview"}
+          hidden={!["search", "overview", "rank", "explorer"].includes(view)}
         >
-          {projects}
-        </div>
-        <div className={s.search} hidden={view !== "search"}>
           {search}
         </div>
-        <div hidden={view !== "meta"}>{meta}</div>
-      </div>
+        <div hidden={view !== "meta"}>
+          {meta || <p>Catalog connection is unavailable.</p>}
+        </div>
+        {view === "integrations" && <Connections />}
+        {view === "account" && (
+          <section className="paper">
+            {account}
+            <div className="line">
+              <a href="#integrations">Manage integrations</a>
+              <a href="#projects">Your projects</a>
+              <a href="/privacy">Privacy</a>
+            </div>
+          </section>
+        )}
+      </main>
       <SiteFooter />
-    </main>
+    </>
   );
 }

@@ -1,4 +1,5 @@
 "use client";
+import DataTable from "../../components/DataTable";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { duplicates, internal, permitted } from "../../lib/crawl";
 import { score, type AuditRow } from "../../lib/workspace";
@@ -284,39 +285,7 @@ export default function SiteAudit({
               </button>
             ))}
           </div>
-          <div className={s.crawl}>
-            <table>
-              <thead>
-                <tr>
-                  <th>Page</th>
-                  <th>HTTP</th>
-                  <th>Errors</th>
-                  <th>Warnings</th>
-                  <th>Issues</th>
-                </tr>
-              </thead>
-              <tbody>
-                {groups[filter as keyof typeof groups].map((r) => (
-                  <tr key={r.url}>
-                    <td>
-                      <a
-                        href={"/audit?url=" + encodeURIComponent(r.url)}
-                        target="_blank"
-                        rel="noreferrer"
-                      >
-                        {r.url}
-                      </a>
-                      {r.from && r.status >= 400 && <p>Linked from {r.from}</p>}
-                    </td>
-                    <td>{r.status}</td>
-                    <td>{r.errors}</td>
-                    <td>{r.warnings}</td>
-                    <td>{r.issues || "—"}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <DataTable columns={["Page","HTTP","Priority","Errors","Warnings","Findings","Linked from","Next action"]} rows={groups[filter as keyof typeof groups].map(r=>[r.url,r.status,r.errors?"High":r.warnings?"Review":"Clear",r.errors,r.warnings,r.issues||"—",r.from||"—",<a key="action" target="_blank" rel="noreferrer" href={"/audit?url="+encodeURIComponent(r.url)}>{r.status>=400?"Repair link":r.issues.includes("Duplicate")?"Rewrite duplicates":"Inspect page"} ↗</a>])}/>
         </>
       )}
     </section>

@@ -109,6 +109,8 @@ export function channelUrl(input: string, mode: string) {
     !["a.co", "amzn.to", "amzn.eu", "amzn.asia"].includes(host)
   )
     throw Error("Enter a public Amazon product or storefront link.");
+  if(mode==="Etsy"&&!/(^|\.)etsy\.com$/.test(host))throw Error("Enter a public Etsy URL.");
+  if(mode==="eBay"&&!/(^|\.)ebay\.(com|co\.uk|de|fr|ca|it|es|com\.au|nl|ie|at|ch|be|pl)$/.test(host))throw Error("Enter a public eBay URL.");
   if (mode === "TikTok Shop" && !/(^|\.)(tiktok|tiktokshop)\.com$/.test(host))
     throw Error("Enter a public TikTok Shop link.");
   return url;

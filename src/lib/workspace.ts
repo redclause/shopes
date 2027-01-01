@@ -134,3 +134,75 @@ export function clean(kind: string, data: unknown, origin: string) {
   }
   throw Error();
 }
+export function observation(kind: string, input: unknown, origin: string) {
+  if (!input || typeof input !== "object") throw Error();
+  const data = input as Record<string, unknown>;
+  if (
+    kind === "list" &&
+    Array.isArray(data.keywords) &&
+    data.keywords.length &&
+    data.keywords.length <= 250
+  ) {
+    const name = str(data.name, 80).trim();
+    if (!name) throw Error();
+    return {
+      name,
+      keywords: [...new Set(data.keywords.map((v) => str(v, 512)))],
+    };
+  }
+  if (kind === "product") {
+    const price = data.price;
+    if (
+      price !== null &&
+      (typeof price !== "number" || !Number.isFinite(price) || price < 0)
+    )
+      throw Error();
+    return {
+      url: path(data.url, origin),
+      price,
+      currency: str(data.currency, 8),
+      availability: str(data.availability, 90),
+      issues: count(data.issues),
+      score: count(data.score),
+      title: str(data.title, 500),
+    };
+  }
+  if (
+    kind === "links" &&
+    Array.isArray(data.pages) &&
+    data.pages.length &&
+    data.pages.length <= 25
+  ) {
+    const host = (u: URL) => u.hostname.replace(/^www\./, "");
+    const target = host(new URL(origin));
+    return {
+      pages: data.pages.map((r) => {
+        const a = new URL(str(r.source, 2048));
+        if (
+          !/^https?:$/.test(a.protocol) ||
+          a.username ||
+          a.password ||
+          host(a) === target ||
+          a.search
+        )
+          throw Error();
+        const b = r.url ? new URL(str(r.url, 2048)) : null;
+        if (
+          b &&
+          (!/^https?:$/.test(b.protocol) ||
+            b.username ||
+            b.password ||
+            host(b) !== target)
+        )
+          throw Error();
+        return {
+          source: a.origin + a.pathname,
+          url: b ? b.origin + b.pathname : "",
+          anchor: str(r.anchor, 500),
+          rel: str(r.rel, 128),
+        };
+      }),
+    };
+  }
+  throw Error();
+}

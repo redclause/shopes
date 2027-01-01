@@ -1,0 +1,418 @@
+"use client";
+import { useEffect, useState } from "react";
+import { useScope } from "./Scope";
+import { api } from "./AccountProjects";
+import { type QueryRow, type Snapshot, type AuditRow } from "../lib/workspace";
+import { range, changes, type Metric, type Point } from "../lib/trends";
+import Chart, { Tile, fmt } from "./Chart";
+import DataTable from "./DataTable";
+type Page = { source: string; url: string; anchor: string; rel: string };
+type RecordData = {
+  id: string;
+  kind: string;
+  saved: number;
+  payload: string;
+  score?: number;
+  rows: number;
+};
+type Payload = {
+  title: string;
+  url: string;
+  issues: number;
+  score: number;
+  price: number | null;
+  currency: string;
+  availability: string;
+  pages: Page[];
+  name: string;
+  keywords: string[];
+  period: string;
+  property: string;
+  items: QueryRow[];
+};
+type Report = { history: RecordData[]; events: RecordData[] };
+const metrics: Metric[] = [
+  { key: "links", label: "Verified backlinks", color: "#126ccc" },
+  { key: "domains", label: "Referring domains", color: "#e58221" },
+  { key: "health", label: "Site health", color: "#0b9284", unit: "%" },
+  { key: "products", label: "Tracked products", color: "#7652c8" },
+  { key: "issues", label: "Product issues", color: "#ce4959" },
+];
+const date = (d: number) => new Date(d).toISOString().slice(0, 10);
+const cache = new Map<string, { time: number; result: Report }>();
+function decode(x: RecordData) {
+  return { ...x, data: JSON.parse(x.payload || "{}") as Payload };
+}
+export function SaveObservation({
+  kind,
+  data,
+  host,
+}: {
+  kind: string;
+  data: unknown;
+  host: string;
+}) {
+  const {
+    state: { project },
+  } = useScope();
+  const [message, say] = useState(""),
+    [busy, wait] = useState(false);
+  if (
+    !project ||
+    new URL(project.origin).hostname.replace(/^www\./, "") !==
+      host.replace(/^www\./, "")
+  )
+    return (
+      <a href="/dashboard#projects">Add or select a matching project to save</a>
+    );
+  async function save() {
+    if (!project) return;
+    wait(true);
+    try {
+      await api({ action: "observe", kind, project: project.id, data });
+      say("Saved to " + project.name);
+      window.dispatchEvent(new Event("projects:update"));
+    } catch (e) {
+      say(e instanceof Error ? e.message : "Save failed");
+    } finally {
+      wait(false);
+    }
+  }
+  return (
+    <>
+      <button type="button" disabled={busy} onClick={save}>
+        Save to history
+      </button>
+      <span role="status">{message}</span>
+    </>
+  );
+}
+export default function History({ view }: { view: string }) {
+  const { state } = useScope(),
+    { project, domain, days, country, start, end } = state;
+  const [records, set] = useState<Report>(),
+    [error, warn] = useState(""),
+    [tab, choose] = useState(0),
+    [version, bump] = useState(0);
+  useEffect(() => {
+    function refresh() {
+      cache.clear();
+      bump((i) => i + 1);
+    }
+    window.addEventListener("projects:update", refresh);
+    return () => window.removeEventListener("projects:update", refresh);
+  }, []);
+  useEffect(() => {
+    if (!project) return;
+    let active = true;
+    const cached = cache.get(project.id);
+    if (cached && Date.now() - cached.time < 45000) {
+      set(cached.result);
+      return;
+    }
+    api<Report>(
+      undefined,
+      "?view=overview&project=" + encodeURIComponent(project.id),
+    )
+      .then((result) => {
+        if (active) {
+          set(result);
+          cache.set(project.id, { time: Date.now(), result });
+          warn("");
+        }
+      })
+      .catch((e) => {
+        if (active) warn(e.message);
+      });
+    return () => {
+      active = false;
+    };
+  }, [project?.id, version]);
+  async function forget(id: string) {
+    if (!confirm("Remove this saved entry?")) return;
+    try {
+      await api({ action: "forget", project: project?.id, id });
+      window.dispatchEvent(new Event("projects:update"));
+    } catch (e) {
+      warn(e instanceof Error ? e.message : "Failed to remove");
+    }
+  }
+  if (!project)
+    return (
+      <div className="paper">
+        <h2>
+          {domain ? "Public domain · " + domain : "Set up your workspace"}
+        </h2>
+        <p>
+          {domain
+            ? "Audit public HTML or connect a verified property for private search data."
+            : "Add a store to track product, audit and referring page history."}
+        </p>
+        <div className="line">
+          <a className="primary" href="/dashboard#projects">
+            Manage projects
+          </a>
+          {domain && (
+            <a href={"/audit?mode=site&url=" + encodeURIComponent(domain)}>
+              Audit domain →
+            </a>
+          )}
+          <a href="/dashboard#integrations">Connect a data source →</a>
+        </div>
+      </div>
+    );
+  if (error) return <p role="alert">{error}</p>;
+  if (!records) return <div className="skeleton">Loading project history…</div>;
+  let period;
+  try {
+    period = range(days, start, end);
+  } catch {
+    return <p>Choose start and end dates up to 366 days apart.</p>;
+  }
+  const first = days
+      ? Date.now() - days * 86400000
+      : Date.parse(period.startDate),
+    last = days ? Date.now() + 1000 : Date.parse(period.endDate) + 86400000;
+  const keep = (x: RecordData) => x.saved >= first && x.saved < last;
+  const all = records.events.map(decode),
+    events = all.filter(keep),
+    lists = all.filter((x) => x.kind === "list");
+  const searches = records.history
+    .filter(keep)
+    .filter((x) => x.kind === "search")
+    .map(decode)
+    .filter((x) => (x.data.period.split(" ")[3] || "") === country);
+  const a = searches[0],
+    b = searches
+      .slice(1)
+      .find(
+        (x) =>
+          x.data.property === a.data.property &&
+          x.data.period !== a.data.period,
+      );
+  const audit = records.history
+    .filter(keep)
+    .filter((x) => x.kind === "audit")
+    .reverse()
+    .map((x) => ({ date: date(x.saved), health: x.score }));
+  const product = events.filter((e) => e.kind === "product");
+  const links = events.filter((e) => e.kind === "links");
+  const backlinks = links
+    .slice()
+    .reverse()
+    .map((e) => {
+      const matches = e.data.pages.filter((x) => x.url);
+      return {
+        date: date(e.saved),
+        links: matches.length,
+        domains: new Set(matches.map((p) => new URL(p.source).hostname)).size,
+      };
+    });
+  const byUrl = new Map<string, number>();
+  const products = product
+    .slice()
+    .reverse()
+    .map((e) => {
+      byUrl.set(e.data.url, e.data.issues);
+      return {
+        date: date(e.saved),
+        products: byUrl.size,
+        issues: [...byUrl.values()].reduce((n, x) => n + x, 0),
+      };
+    });
+  const series: Point[][] = [backlinks, backlinks, audit, products, products];
+  const group = [0, 0, 1, 2, 2];
+  const observed = links[0]?.data.pages || [],
+    older = links[1]?.data.pages || [];
+  const rows = observed.map((r) => {
+    const previous = older.find((x) => x.source === r.source);
+    return [
+      r.source,
+      r.url || "—",
+      r.anchor,
+      r.rel || (r.url ? "Unqualified" : "—"),
+      !previous
+        ? "First check"
+        : r.url && !previous.url
+          ? "New"
+          : !r.url && previous.url
+            ? "Missing"
+            : r.url
+              ? "Linked"
+              : "No match",
+    ];
+  });
+  const now = a?.data.items || [],
+    past = b?.data.items || [];
+  const diff = changes(now, past);
+  const remove = (id: string) => (
+    <button onClick={() => forget(id)}>Remove</button>
+  );
+  if (view === "rank")
+    return (
+      <section className="paper">
+        <h2>Saved keyword lists</h2>
+        <p>
+          Save selected queries from organic search. Movement compares saved
+          reports for the same property and country, up to 100 queries per
+          report.
+        </p>
+        {lists.map((x) => (
+          <details key={x.id}>
+            <summary>
+              {x.data.name} · {x.data.keywords.length}
+            </summary>
+            <DataTable
+              columns={["Keyword", "Latest position", "Earlier position"]}
+              rows={x.data.keywords.map((k) => [
+                k,
+                fmt(now.find((r) => r.query === k)?.position),
+                fmt(past.find((r) => r.query === k)?.position),
+              ])}
+            />
+            {remove(x.id)}
+          </details>
+        ))}
+        {a && (
+          <>
+            <h3>
+              {a.data.period} {b && " vs " + b.data.period}
+            </h3>
+            <DataTable
+              columns={["Keyword", "Position", "Change", "Impressions"]}
+              rows={[
+                ...now.map((r, i) => [
+                  r.query,
+                  fmt(r.position),
+                  b ? diff.deltas[i] : "N/A",
+                  r.impressions,
+                ]),
+                ...diff.lost.map((r) => [r.query, "N/A", "Missing", "N/A"]),
+              ]}
+            />
+          </>
+        )}
+      </section>
+    );
+  return (
+    <>
+      <div className="line">
+        <h2>{project.name}</h2>
+        <a href={project.origin} target="_blank" rel="noreferrer">
+          {project.origin} ↗
+        </a>
+        <span className="push" />
+        <a href={"/audit?mode=site&url=" + encodeURIComponent(project.origin)}>
+          Run site audit →
+        </a>
+      </div>
+      <div className="tiles">
+        {metrics.map((m, i) => (
+          <div key={m.key} onClick={() => choose(group[i])}>
+            <Tile
+              metric={m}
+              points={series[i]}
+              value={series[i].at(-1)?.[m.key]}
+              previous={series[i].at(-2)?.[m.key]}
+              href="#history"
+            />
+          </div>
+        ))}
+      </div>
+      <details
+        className="paper"
+        open={view === "explorer" || view === "history"}
+        id="history"
+      >
+        <summary>Project history · saved observations</summary>
+        <div className="line">
+          {["Backlink growth", "Site health", "Product performance"].map(
+            (label, i) => (
+              <button
+                key={label}
+                onClick={() => choose(i)}
+                aria-pressed={tab === i}
+              >
+                {label}
+              </button>
+            ),
+          )}
+        </div>
+        <Chart
+          key={tab}
+          title={
+            ["Verified referring pages", "Audit history", "Tracked listings"][
+              tab
+            ]
+          }
+          points={[backlinks, audit, products][tab]}
+          metrics={
+            [metrics.slice(0, 2), metrics.slice(2, 3), metrics.slice(3)][tab]
+          }
+        />
+        {tab === 0 && (
+          <>
+            <p>
+              One link per checked source. Missing means the link was absent on
+              a repeated check. Coverage can vary by scan.
+            </p>
+            <DataTable
+              columns={["Source", "Target", "Anchor", "Rel", "Change"]}
+              rows={rows}
+            />
+          </>
+        )}
+        {tab === 1 && (
+          <>
+            <a href="#projects">Open audit issues and affected pages →</a>
+            <DataTable
+              columns={["Checked", "Pages", "Health"]}
+              rows={records.history
+                .filter(keep)
+                .filter((x) => x.kind === "audit")
+                .map((x) => [
+                  new Date(x.saved).toLocaleString(),
+                  x.rows,
+                  fmt(x.score, "%"),
+                ])}
+            />
+          </>
+        )}
+        {tab === 2 && (
+          <DataTable
+            columns={[
+              "Product",
+              "Checked",
+              "Price",
+              "Stock",
+              "Issues",
+              "Score",
+              "Manage",
+            ]}
+            rows={product.map((x) => [
+              x.data.url,
+              new Date(x.saved).toLocaleString(),
+              fmt(x.data.price) + " " + x.data.currency,
+              x.data.availability || "N/A",
+              x.data.issues,
+              x.data.score,
+              remove(x.id),
+            ])}
+          />
+        )}
+        {tab === 0 &&
+          links.map((x) => (
+            <div className="line" key={x.id}>
+              {new Date(x.saved).toLocaleString()} · {x.data.pages.length} pages{" "}
+              {remove(x.id)}
+            </div>
+          ))}
+        <p>
+          Latest 20 saved entries per type. Charts use snapshot dates. Weekly
+          and monthly show the last observation. Country filters apply to search
+          reports.
+        </p>
+      </details>
+    </>
+  );
+}

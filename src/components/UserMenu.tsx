@@ -13,9 +13,11 @@ type UserMenuProps = {
 };
 
 const links = [
+  { href: "/dashboard#integrations", label: "Integrations", icon: Link2 },
+  { href: "/dashboard#account", label: "My account", icon: UserRound },
   { href: "/shops", label: "Shop Directory", icon: Search },
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
-  { href: "/keyword-research", label: "Keyword Research", icon: Search },
+  { href: "/keyword-research", label: "Keywords Explorer", icon: Search },
   { href: "/ai-small", label: "Snippet Preview", icon: Bot },
   { href: "/audit", label: "Site Audit", icon: FileSearch },
   { href: "/product-intelligence", label: "Product Intelligence", icon: Sparkles },

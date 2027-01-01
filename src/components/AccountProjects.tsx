@@ -9,7 +9,7 @@ import {
   type AuditRow,
 } from "../lib/workspace";
 import s from "./AccountProjects.module.css";
-async function api<T>(body?: unknown, query = ""): Promise<T> {
+export async function api<T>(body?: unknown, query = ""): Promise<T> {
   const res = await fetch("/api/workspace" + query, {
     cache: "no-store",
     ...(body

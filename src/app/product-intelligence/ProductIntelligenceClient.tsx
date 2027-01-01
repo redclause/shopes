@@ -5,7 +5,7 @@ import { Comparison } from "../../components/Comparison";
 import { ChannelReport } from "../../components/Reports";
 
 
-import { useMemo, useState } from "react";
+import { useMemo, useState,useEffect } from "react";
 import {
   ArrowRight, BarChart3, Check, ChevronRight, CircleAlert, Clipboard,
   FileUp, Globe2, LoaderCircle, Search, ShieldCheck, Sparkles, Target, TrendingUp
@@ -101,6 +101,7 @@ export default function ProductIntelligenceClient({ userName, userEmail, userIma
   const [url, setUrl] = useState("");
   const [competitorUrls, setCompetitorUrls] = useState([""]);
   const [source,setSource]=useState(0);
+ useEffect(()=>{function navigate(){setSource(location.hash==="#compare"?1:location.hash==="#catalog"?2:0)}navigate();window.addEventListener("hashchange",navigate);return()=>window.removeEventListener("hashchange",navigate)},[])
   const [result, setResult] = useState<AnalysisResponse | null>(null);
   const [catalog, setCatalog] = useState<ProductData[]>([]);
   const [selectedCatalogIndex, setSelectedCatalogIndex] = useState(0);
@@ -193,7 +194,7 @@ export default function ProductIntelligenceClient({ userName, userEmail, userIma
   return (
     <><SiteHeader active="/product-intelligence" menu={<UserMenu name={userName} email={userEmail} image={userImage} signOutAction={signOutAction} />}/><main className="work"><h1>Product Intelligence</h1>
 <nav className="tool-tabs" aria-label="Product source">
-  {["Product URL","Compare listings","Import catalog"].map((name,i)=><button key={name} aria-pressed={source===i} disabled={loading} onClick={()=>setSource(i)}>{name}</button>)}
+  {["Product URL","Compare listings","Import catalog"].map((name,i)=><button key={name} aria-pressed={source===i} disabled={loading} onClick={()=>{location.hash=["product","compare","catalog"][i];setSource(i)}}>{name}</button>)}
   <a href="/dashboard#meta">Facebook &amp; Instagram ↗</a></nav>
   <div hidden={source!==1}><ChannelReport /></div>
   <div hidden={source===1}>

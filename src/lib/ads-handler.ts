@@ -22,7 +22,7 @@ export async function handlePlan(
   if (!(await authorized())) return failure(401, "Sign into Shopes again.");
   const bearer = request.headers.get("authorization") ?? "";
   if (!/^Bearer [\w.~+/-]{1,4096}={0,2}$/.test(bearer))
-    return failure(401, "Reconnect Google Ads.");
+    return failure(401, "Reconnect advertising.");
   let plan: ReturnType<typeof planRequest>;
   try {
     if (Number(request.headers.get("content-length")) > 16384)
@@ -71,14 +71,14 @@ export async function handlePlan(
     }
     if (!result.ok) {
       const errors: Record<number, string> = {
-        400: "Google rejected the input. Check account IDs, phrases and targeting.",
-        401: "Google Ads access expired. Reconnect.",
-        403: "Check Google Ads account access and app permissions.",
-        429: "Google quota or request limit reached. Try later.",
+        400: "The provider rejected the input. Check account IDs, phrases and targeting.",
+        401: "advertising access expired. Reconnect.",
+        403: "Check advertising account access and app permissions.",
+        429: "Provider quota or request limit reached. Try later.",
       };
       throw failure(
         errors[result.status] ? result.status : 502,
-        errors[result.status] || "Google Ads is unavailable.",
+        errors[result.status] || "advertising is unavailable.",
       );
     }
     return result.json();
@@ -105,7 +105,7 @@ export async function handlePlan(
   } catch (e) {
     return e instanceof Response
       ? e
-      : failure(502, "Could not load Google Ads ideas. Try again.");
+      : failure(502, "Could not load advertising ideas. Try again.");
   }
 }
 
@@ -134,8 +134,8 @@ async function accounts(bearer: string) {
       throw failure(
         res.status === 401 ? 401 : 502,
         res.status === 429
-          ? "Google Ads quota reached. Try later."
-          : "Unable to list Google Ads accounts. Reconnect with an account that has advertiser access.",
+          ? "advertising quota reached. Try later."
+          : "Unable to list advertising accounts. Reconnect with an account that has advertiser access.",
       );
     return res.json();
   }
@@ -186,7 +186,7 @@ async function accounts(bearer: string) {
       return failure(
         400,
         incomplete
-          ? "Could not read advertiser accounts. Reconnect Google Ads and check your access."
+          ? "Could not read advertiser accounts. Reconnect advertising and check your access."
           : "No active advertiser account found. Connect a Google account with advertiser access.",
       );
     return Response.json(
@@ -203,6 +203,6 @@ async function accounts(bearer: string) {
   } catch (e) {
     return e instanceof Response
       ? e
-      : failure(502, "Unable to retrieve accounts. Reconnect Google Ads.");
+      : failure(502, "Unable to retrieve accounts. Reconnect advertising.");
   }
 }

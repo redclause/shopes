@@ -363,6 +363,6 @@ export function csvEscape(value: unknown): string {
 
 export function exportKeywordCsv(ideas: KeywordIdea[], country: string, language: string): string {
   const headers = ["Keyword", "Category", "Type", "Intent (heuristic)", "Cluster", "Word count", "Long-tail", "Specificity score", "Relevance score", "Shopes Opportunity Score", "Modelled CPC low (USD)", "Modelled CPC high (USD)", "CPC confidence", "Provenance", "Verified metrics", "Market", "Language"];
-  return [headers, ...ideas.map((item) => [item.phrase, item.category, item.kind, item.intent, item.cluster, item.wordCount, item.longTail ? "Yes" : "No", item.specificityScore, item.relevanceScore, item.opportunityScore, item.estimatedCpcLowUsd, item.estimatedCpcHighUsd, "Low — uncalibrated heuristic", item.provenance, "Unavailable", country, language])]
+  return [headers, ...ideas.map((item) => [item.phrase, item.category, item.kind, item.intent, item.cluster, item.wordCount, item.longTail ? "Yes" : "No", item.specificityScore, item.relevanceScore, item.opportunityScore, "N/A","N/A","Unavailable", item.provenance, "Unavailable", country, language])]
     .map((row) => row.map(csvEscape).join(",")).join("\r\n");
 }
