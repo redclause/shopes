@@ -44,6 +44,8 @@ export default function StoreScan({ catalog }: { catalog: ReactNode }) {
   const active = useRef<AbortController | null>(null),
     field = useRef<HTMLInputElement>(null);
   const facebook = mode === "Facebook"||mode==="Instagram";
+  const [openedCatalog,rememberCatalog]=useState(false);
+  useEffect(()=>{if(facebook)rememberCatalog(true)},[facebook]);
   useEffect(() => {
     function select(event: Event) {
       if (active.current) return;
@@ -465,7 +467,7 @@ export default function StoreScan({ catalog }: { catalog: ReactNode }) {
       )}
     </section>
     <div hidden={!facebook}>
-      {catalog || <p>Catalog connection is unavailable.</p>}
+      {(openedCatalog || facebook) && (catalog || <p>Catalog connection is unavailable.</p>)}
     </div>
     </>
   );

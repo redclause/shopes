@@ -27,7 +27,7 @@ export type PlanInput = {
 
 function account(s: string) {
   if (!/^(?:\d{10}|\d{3}-\d{3}-\d{4})$/.test(s.trim()))
-    throw Error("Use a 10-digit Google Ads customer ID.");
+    throw Error("Select a valid advertiser account.");
   return s.trim().replaceAll("-", "");
 }
 export function planRequest(input: PlanInput) {

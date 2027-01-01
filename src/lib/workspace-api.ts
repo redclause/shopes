@@ -53,6 +53,15 @@ export async function workspaceRequest(
             ).all()
           ).results,
         );
+      if (url.searchParams.get("view") === "lists")
+        return json(
+          (
+            await stmt(
+              "SELECT id,saved,payload FROM observations WHERE owner=? AND project=? AND kind='list' ORDER BY saved DESC,id DESC LIMIT 20",
+              project,
+            ).all()
+          ).results,
+        );
       if (url.searchParams.get("view") === "overview") {
         const history = await stmt(
           "SELECT id,kind,rows,score,saved,CASE WHEN kind='search' THEN payload END AS payload FROM snapshots WHERE owner=? AND project=? ORDER BY saved DESC,id DESC LIMIT 40",
@@ -137,6 +146,45 @@ export async function workspaceRequest(
         input.id,
       ).run();
       return json({ ok: true });
+    }
+    if (action === "appendList" && typeof input.id === "string") {
+      const row = (await stmt(
+        "SELECT payload FROM observations WHERE owner=? AND project=? AND id=? AND kind='list'",
+        project,
+        input.id,
+      ).first()) as unknown as { payload: string } | null;
+      if (!row) return fail("List unavailable.", 404);
+      const current = JSON.parse(row.payload);
+      if (
+        !Array.isArray(input.keywords) ||
+        !input.keywords.length ||
+        input.keywords.length > 250 ||
+        input.keywords.some(
+          (k: unknown) => typeof k !== "string" || !k.trim() || k.length > 512,
+        )
+      )
+        return fail("Invalid keyword selection.");
+      const keywords = [
+        ...new Set<string>([
+          ...current.keywords,
+          ...input.keywords.map((k: string) => k.trim()),
+        ]),
+      ];
+      const updated = JSON.stringify({ name: current.name, keywords });
+      if (
+        keywords.length > 250 ||
+        new TextEncoder().encode(updated).length > 150000
+      )
+        return fail("List too large. Save to a new list.");
+      const result = await db
+        .prepare(
+          "UPDATE observations SET saved=?,payload=? WHERE owner=? AND project=? AND id=? AND kind='list' AND payload=?",
+        )
+        .bind(Date.now(), updated, owner, project, input.id, row.payload)
+        .run();
+      return result.meta.changes
+        ? json({ id: input.id })
+        : fail("List changed. Reload before adding keywords.", 409);
     }
     if (action === "observe") {
       const row = await stmt(

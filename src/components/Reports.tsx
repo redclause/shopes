@@ -25,6 +25,7 @@ import {
   queryPages,
 } from "../lib/search-console";
 import { storefront } from "../lib/storefront";
+import { KeywordLibrary, ListCache } from "./KeywordLibrary";
 import { AdsPlanner } from "./AdsPlanner";
 import s from "./Reports.module.css";
 
@@ -109,7 +110,21 @@ export function QueryReport({ dashboard = false }: { dashboard?: boolean }) {
   function clearDetails() {
     store(null);
   }
-  const { status, error: connectionError } = useConnections();
+  const [local, setLocal] = useState("organic");
+  const panel = dashboard
+    ? local
+    : hash === "ads"
+      ? "discover"
+      : hash === "library" || hash === "discover"
+        ? hash
+        : "organic";
+  const [research, explore] = useState<string[]>();
+  const [opened, remember] = useState(false);
+  const inView =
+    !dashboard || ["overview", "search", "explorer", "rank", ""].includes(hash);
+  const { status, error: connectionError } = useConnections(
+    state.ready && inView && (panel !== "library" || opened),
+  );
   const [sites, setSites] = useState<string[]>([]),
     [site, select] = useState("");
   const token = useRef("");
@@ -132,8 +147,7 @@ export function QueryReport({ dashboard = false }: { dashboard?: boolean }) {
     warn("");
     wait(false);
   }
-  const visible =
-    !dashboard || ["overview", "search", "explorer", "rank", ""].includes(hash);
+  const visible = state.ready && inView && panel === "organic";
   useEffect(() => {
     if (!status || !state.ready) return;
     if (!status.search) {
@@ -215,7 +229,7 @@ export function QueryReport({ dashboard = false }: { dashboard?: boolean }) {
   const selection = [days, start, end, country, state.domain].join("|");
   const seen = useRef(selection);
   useEffect(() => {
-    if (seen.current === selection || busy) return;
+    if (!visible || seen.current === selection || busy) return;
     seen.current = selection;
     if (!token.current) return;
     const next = sites.find((x) => state.domain && matches(state.domain, x));
@@ -235,35 +249,49 @@ export function QueryReport({ dashboard = false }: { dashboard?: boolean }) {
       describe("");
       store(null);
     }
-  }, [selection, busy]);
-  const [panel, choose] = useState("organic");
+  }, [selection, busy, visible]);
   useEffect(() => {
-    if (hash === "ads" || hash === "organic") choose(hash);
-  }, [hash]);
+    if (panel === "discover") remember(true);
+  }, [panel]);
+  function choose(tab: string) {
+    if (dashboard) setLocal(tab);
+    else location.hash = tab;
+  }
   return (
     <>
       <div className="line tabs">
-        <button
-          aria-pressed={panel === "organic"}
-          onClick={() => choose("organic")}
-        >
-          Organic search
-        </button>
-        <button aria-pressed={panel === "ads"} onClick={() => choose("ads")}>
-          Campaign keywords
-        </button>
-      </div>
-      {panel === "ads" &&
-        (status?.ads ? (
-          <AdsPlanner />
-        ) : (
-          <div className="paper">
-            <a href="/dashboard#integrations">
-              Connect an advertiser account →
-            </a>
-          </div>
+        {["organic", "discover", "library"].map((tab, i) => (
+          <button
+            key={tab}
+            aria-pressed={panel === tab}
+            onClick={() => choose(tab)}
+          >
+            {["Organic search", "Shopes Discover", "Keyword Library"][i]}
+          </button>
         ))}
-      <section hidden={panel === "ads"} className={s.panel}>
+      </div>
+      <ListCache>
+        {panel === "library" && (
+          <KeywordLibrary
+            key={project?.id}
+            reuse={(keys) => {
+              explore(keys);
+              choose("discover");
+            }}
+          />
+        )}
+        <div hidden={panel !== "discover"}>
+          {(opened || panel === "discover") &&
+            (status?.ads ? (
+              <AdsPlanner research={research} />
+            ) : (
+              <div className="paper">
+                <a href="/dashboard#integrations">Set up Shopes Discover →</a>
+              </div>
+            ))}
+        </div>
+      </ListCache>
+      <section hidden={panel !== "organic"} className={s.panel}>
         <div className="line">
           <h2>Search performance</h2>
           <span className="push" />

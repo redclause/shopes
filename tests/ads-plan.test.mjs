@@ -177,7 +177,7 @@ test("blocks redirects on both Google endpoints without exposing a destination o
     });
     const res = await handlePlan(req(), true, allow);
     assert.equal(res.status, 502);
-    assert.deepEqual(await res.json(), { message: "Google Ads redirect blocked." });
+    assert.deepEqual(await res.json(), { message: "Provider redirect blocked." });
     assert.equal(calls, redirectAt);
     f.mock.restore();
   }
