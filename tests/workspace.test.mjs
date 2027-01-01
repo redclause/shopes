@@ -186,3 +186,13 @@ test("robots wildcard matches and allow overrides", () => {
   for (const path of ["/private/item", "/catalog.pdf"])
     assert.equal(permitted(url + path, deny), false);
 });
+test("Search Console distinguishes API, consent and property permissions",async t=>{
+ const {properties,performanceReport}=await import("../src/lib/search-console.ts");
+ let reason="SERVICE_DISABLED";
+ t.mock.method(globalThis,"fetch",async()=>Response.json({error:{details:[{reason}]}},{status:403}));
+ await assert.rejects(properties("test"),/disabled/);
+ reason="ACCESS_TOKEN_SCOPE_INSUFFICIENT";
+ await assert.rejects(properties("test"),/read-only/);
+ reason="forbidden";
+ await assert.rejects(performanceReport("test","sc-domain:example.com",28,""),/selected property/);
+});

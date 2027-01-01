@@ -12,12 +12,17 @@ import s from "./Reports.module.css";
 
 type Authorize = (scope: string, done: (token?: string) => void) => void;
 export function AdsPlanner({ authorize }: { authorize: Authorize }) {
+  const [accounts, setAccounts] = useState<
+    { customer: string; manager: string; name: string }[]
+  >([]);
+  const [partial, setPartial] = useState(false);
   const token = useRef("");
   const current = useRef(0);
   const [connected, connect] = useState(false),
     [busy, wait] = useState(false),
     [error, warn] = useState("");
-  const [filter,search]=useState(""),[order,sort]=useState("volume");
+  const [filter, search] = useState(""),
+    [order, sort] = useState("volume");
   const [plan, show] = useState<Plan | null>(null),
     [chosen, pick] = useState<string[]>([]);
   const [input, edit] = useState<PlanInput>({
@@ -39,15 +44,19 @@ export function AdsPlanner({ authorize }: { authorize: Authorize }) {
     current.current++;
     token.current = "";
     connect(false);
+    setAccounts([]);
+    setPartial(false);
     wait(false);
     warn("");
-    show(null);search("");
+    show(null);
+    search("");
     pick([]);
     edit((old) => ({ ...old, customer: "", manager: "", url: "", seed: "" }));
   }
   function change(key: keyof PlanInput, value: string) {
     edit((old) => ({ ...old, [key]: value }));
-    show(null);search("");
+    show(null);
+    search("");
     pick([]);
     warn("");
   }
@@ -55,21 +64,55 @@ export function AdsPlanner({ authorize }: { authorize: Authorize }) {
     const id = ++current.current;
     wait(true);
     warn("");
-    authorize(adsScope, (access) => {
+    authorize(adsScope, async (access) => {
       if (id !== current.current) return;
       wait(false);
       if (!access) {
         warn("Google Ads permission was not granted.");
         return;
       }
-      token.current = access;
-      connect(true);
+      wait(true);
+      try {
+        const response = await fetch("/api/ads-plan", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: "Bearer " + access,
+          },
+          body: JSON.stringify({ action: "accounts" }),
+          cache: "no-store",
+          redirect: "error",
+          signal: AbortSignal.timeout(25000),
+        });
+        const data = await response.json();
+        if (id !== current.current) return;
+        if (!response.ok || !data.accounts?.length) {
+          warn(data.message || "No advertisers found.");
+          return;
+        }
+        token.current = access;
+        setAccounts(data.accounts);
+        setPartial(data.incomplete);
+        const selected = data.accounts.length === 1 ? data.accounts[0] : null;
+        edit((old) => ({
+          ...old,
+          customer: selected?.customer || "",
+          manager: selected?.manager || "",
+        }));
+        connect(true);
+      } catch {
+        if (id === current.current)
+          warn("Unable to list advertisers. Reconnect Google Ads.");
+      } finally {
+        if (id === current.current) wait(false);
+      }
     });
   }
   async function run() {
     const id = ++current.current;
     warn("");
-    show(null);search("");
+    show(null);
+    search("");
     pick([]);
     try {
       planRequest(input);
@@ -107,7 +150,17 @@ export function AdsPlanner({ authorize }: { authorize: Authorize }) {
       if (id === current.current) wait(false);
     }
   }
-  const ideas=(plan?.rows||[]).filter(r=>r.keyword.toLowerCase().includes(filter.trim().toLowerCase())).sort((a,b)=>order==="name"?a.keyword.localeCompare(b.keyword):order==="cpc"?(b.cpc??-1)-(a.cpc??-1):(b.volume??-1)-(a.volume??-1));
+  const ideas = (plan?.rows || [])
+    .filter((r) =>
+      r.keyword.toLowerCase().includes(filter.trim().toLowerCase()),
+    )
+    .sort((a, b) =>
+      order === "name"
+        ? a.keyword.localeCompare(b.keyword)
+        : order === "cpc"
+          ? (b.cpc ?? -1) - (a.cpc ?? -1)
+          : (b.volume ?? -1) - (a.volume ?? -1),
+    );
   const price = (value: number | null) =>
     value === null
       ? "N/A"
@@ -118,9 +171,9 @@ export function AdsPlanner({ authorize }: { authorize: Authorize }) {
       <p>
         Find keyword ideas for an advertiser account, even before your store
         appears in Search Console. Google requests permission to manage ads.
-        Shopes uses the token on its server to check account type and currency
-        and request keyword ideas. This tool cannot create ads or change
-        budgets.
+        Shopes uses the token on its server to list accessible advertisers and
+        check currency and request keyword ideas. This tool cannot create ads or
+        change budgets.
       </p>
       <div className={s.tools}>
         {!connected && (
@@ -144,24 +197,34 @@ export function AdsPlanner({ authorize }: { authorize: Authorize }) {
             style={{ border: 0, padding: 0, minWidth: 0 }}
           >
             <div className={s.tools}>
-              <label>
-                Advertiser customer ID
-                <input
-                  required
-                  value={input.customer}
-                  maxLength={12}
-                  placeholder="123-456-7890"
-                  onChange={(e) => change("customer", e.target.value)}
-                />
-              </label>
-              <label>
-                Manager ID (if applicable)
-                <input
-                  value={input.manager}
-                  maxLength={12}
-                  onChange={(e) => change("manager", e.target.value)}
-                />
-              </label>
+              {accounts.length > 1 ? (
+                <label>
+                  Advertiser account
+                  <select
+                    required
+                    value={input.customer}
+                    onChange={(e) => {
+                      const a = accounts.find(
+                        (x) => x.customer === e.target.value,
+                      );
+                      change("customer", a?.customer || "");
+                      change("manager", a?.manager || "");
+                    }}
+                  >
+                    <option value="">Choose an advertiser</option>
+                    {accounts.map((a) => (
+                      <option key={a.customer} value={a.customer}>
+                        {a.name} · …{a.customer.slice(-4)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              ) : (
+                <span>
+                  {accounts[0]?.name} · …{input.customer.slice(-4)}
+                </span>
+              )}
+              {partial && <p>Some accounts could not be listed.</p>}
               <label>
                 Target country
                 <select
@@ -228,7 +291,25 @@ export function AdsPlanner({ authorize }: { authorize: Authorize }) {
             <p>Google returned no ideas. Try another phrase or market.</p>
           ) : (
             <>
-              <div className={s.tools}><label>Filter ideas<input type="search" value={filter} onChange={e=>search(e.target.value)}/></label><label>Sort by<select value={order} onChange={e=>sort(e.target.value)}><option value="volume">Monthly searches</option><option value="cpc">Average CPC</option><option value="name">Keyword</option></select></label><span>{ideas.length} ideas</span></div>
+              <div className={s.tools}>
+                <label>
+                  Filter ideas
+                  <input
+                    type="search"
+                    value={filter}
+                    onChange={(e) => search(e.target.value)}
+                  />
+                </label>
+                <label>
+                  Sort by
+                  <select value={order} onChange={(e) => sort(e.target.value)}>
+                    <option value="volume">Monthly searches</option>
+                    <option value="cpc">Average CPC</option>
+                    <option value="name">Keyword</option>
+                  </select>
+                </label>
+                <span>{ideas.length} ideas</span>
+              </div>
               <div className={s.scroll}>
                 <table>
                   <thead>
@@ -238,7 +319,7 @@ export function AdsPlanner({ authorize }: { authorize: Authorize }) {
                         "Keyword",
                         "Avg. monthly searches",
                         "Ad competition",
-                        "Avg. CPC ("+plan.currency+")",
+                        "Avg. CPC (" + plan.currency + ")",
                         "Low bid",
                         "High bid",
                         "Monthly history",
@@ -267,7 +348,8 @@ export function AdsPlanner({ authorize }: { authorize: Authorize }) {
                         <td>{r.keyword}</td>
                         <td>{r.volume ?? "N/A"}</td>
                         <td>{r.competition ?? "N/A"}</td>
-                        <td>{price(r.cpc)}</td><td>{price(r.low)}</td>
+                        <td>{price(r.cpc)}</td>
+                        <td>{price(r.low)}</td>
                         <td>{price(r.high)}</td>
                         <td>
                           {r.history.length ? (

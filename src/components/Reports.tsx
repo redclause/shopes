@@ -149,7 +149,7 @@ type GoogleOAuth = {
     client_id: string;
     scope: string;
     include_granted_scopes: boolean;
-    callback: (value: { access_token?: string }) => void;
+    prompt?:string; callback: (value: { access_token?: string;scope?:string }) => void;
     error_callback: () => void;
   }) => { requestAccessToken: () => void };
 };
@@ -182,7 +182,7 @@ export function QueryReport({ dashboard = false }: { dashboard?: boolean }) {
       const pages = await queryPages(token.current, site, dates, query,country);
       setDetail({ query, pages });
     } catch (e) {
-      warn(String(e));
+      warn(e instanceof Error?e.message:String(e));
     } finally {
       wait(false);
     }
@@ -263,10 +263,14 @@ export function QueryReport({ dashboard = false }: { dashboard?: boolean }) {
         .initTokenClient({
           client_id: id,
           scope,
+          prompt:"select_account consent",
           include_granted_scopes: false,
           error_callback: fail,
           callback: async (result) => {
             if (!result.access_token) return fail();
+            if(result.scope&&!result.scope.split(/\s+/).some(v=>v===scope||v==="https://www.googleapis.com/auth/webmasters")){
+             wait(false);warn("Reconnect and grant read-only Search Console access.");return
+            }
             try {
               const list = await properties(result.access_token);
               if (!list.length)
@@ -276,7 +280,7 @@ export function QueryReport({ dashboard = false }: { dashboard?: boolean }) {
               select(list[0]);
               await run(list[0], days, "");
             } catch (e) {
-              warn(String(e));
+              warn(e instanceof Error?e.message:String(e));
             } finally {
               wait(false);
             }
@@ -315,7 +319,7 @@ export function QueryReport({ dashboard = false }: { dashboard?: boolean }) {
           .join(" · "),
       );
     } catch (e) {
-      warn(String(e));
+      warn(e instanceof Error?e.message:String(e));
     } finally {
       wait(false);
     }

@@ -92,3 +92,64 @@
 .actions {
   margin: 8px 0;
 }
+.picker {
+  min-width: min(170px, 100%);
+  flex: 1;
+  display: grid;
+  gap: 5px;
+  font-weight: 600;
+  position: relative;
+}
+.picker details {
+  padding: 0;
+  background: white;
+  border: 1px solid #c4ced8;
+  border-radius: 4px;
+}
+.picker summary {
+  padding: 8px 10px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+  font-weight: 400;
+}
+.choice {
+  position: absolute;
+  left: 0;
+  top: 100%;
+  margin-top: 3px;
+  width: min(100%, 80vw);
+  min-width: min(210px, 100%);
+  background: white;
+  max-height: 260px;
+  overflow: auto;
+  z-index: 5;
+  box-shadow: 0 5px 22px #20354b26;
+  border: 1px solid var(--line);
+  padding: 6px;
+}
+.choice input[type="search"] {
+  position: sticky;
+  top: 0;
+}
+.choice label {
+  display: flex;
+  align-items: center;
+  font-weight: 400;
+  gap: 6px;
+  min-width: 0;
+  padding: 6px;
+  cursor: pointer;
+}
+.choice label:hover {
+  background: var(--soft);
+}
+.picker details {
+  margin-top: 0;
+}
+.picker { grid-template-columns: minmax(0,1fr); }
+@media(max-width:1000px){
+ .picker {flex-basis:100%}
+ .choice { position:static;width:100%;box-shadow:none;max-height:205px}
+}

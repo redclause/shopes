@@ -77,7 +77,7 @@ export async function workspaceRequest(
       const { name, market, language } = input;
       if (
         ![name, market, language].every(
-          (v) => typeof v === "string" && v.trim() && v.length <= 80,
+          (v,i) => typeof v === "string" && v.trim() && v.length <= (i===0?80:6000),
         )
       )
         return fail("Check project fields.");
