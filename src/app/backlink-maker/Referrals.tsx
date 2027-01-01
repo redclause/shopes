@@ -1,4 +1,6 @@
 "use client";
+import {SaveObservation} from "../../components/History";
+import DataTable from "../../components/DataTable";
 import { useEffect, useRef, useState } from "react";
 import { domain, type BacklinkEvidence } from "./verification";
 import { internal, permitted } from "../../lib/crawl";
@@ -185,7 +187,7 @@ export default function Referrals() {
     ]);
   }
   return (
-    <section className={s.box}>
+    <section id="referrals" className={s.box}>
       <h2>Referring pages & competitor gaps</h2>
       <form
         onSubmit={(e) => {
@@ -271,51 +273,8 @@ export default function Referrals() {
               Export CSV
             </button>
           </div>
-          <div className={s.scroll}>
-            <table>
-              <thead>
-                <tr>
-                  <th>Source</th>
-                  <th>Result</th>
-                  <th>Destination</th>
-                  <th>Anchor</th>
-                  <th>Rel</th>
-                </tr>
-              </thead>
-              <tbody>
-                {subset.flatMap((r, i) =>
-                  (r.hits.length ? r.hits : [null]).map((x, j) => (
-                    <tr key={i + "-" + j}>
-                      <td>
-                        <a href={r.url} rel="noreferrer" target="_blank">
-                          {r.url}
-                        </a>
-                      </td>
-                      <td>
-                        {status(r)}
-                        {r.error && <div>{r.error}</div>}
-                      </td>
-                      <td>
-                        {x ? (
-                          <a
-                            href={x.resolvedUrl}
-                            target="_blank"
-                            rel="noreferrer"
-                          >
-                            {x.resolvedUrl}
-                          </a>
-                        ) : (
-                          "—"
-                        )}
-                      </td>
-                      <td>{x?.anchorText || "—"}</td>
-                      <td>{x?.rel.join(", ") || "—"}</td>
-                    </tr>
-                  )),
-                )}
-              </tbody>
-            </table>
-          </div>
+          {!busy&&rows.some(r=>!r.error)&&<SaveObservation kind="links" host={hosts[0]} data={{pages:rows.filter(r=>!r.error).map(r=>{const x=r.hits.find(v=>v.host===hosts[0]);return {source:r.url,url:x?.resolvedUrl||"",anchor:x?.anchorText||"",rel:x?.rel.join(" ")||""}})}}/>}
+          <DataTable columns={["Source","Result","Destination","Anchor","Rel","Checked"]} rows={subset.flatMap(r=>(r.hits.length?r.hits:[null]).map(x=>[r.url,r.error||status(r),x?.resolvedUrl||"—",x?.anchorText||"—",x?.rel.join(", ")||"—",r.checked]))}/>
         </>
       )}
       <p>

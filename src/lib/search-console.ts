@@ -3,18 +3,35 @@ import { queries } from "./store-reports.ts";
 const base = "https://www.googleapis.com/webmasters/v3/sites";
 export const scope = "https://www.googleapis.com/auth/webmasters.readonly";
 async function request(token: string, path = "", body?: object) {
-  const res = await fetch(base + path, {
-    method: body ? "POST" : "GET",
-    body: body ? JSON.stringify(body) : undefined,
-    headers: {
-      Authorization: "Bearer " + token,
-      ...(body ? { "Content-Type": "application/json" } : {}),
-    },
-    redirect: "error",
-    cache: "no-store",
-    credentials: "omit",
-    signal: AbortSignal.timeout(20000),
-  });
+  const res =
+    token === "stored"
+      ? await fetch("/api/connections", {
+          method: "POST",
+          headers: {
+            "X-Shopes-Connect": "1",
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            action: "report",
+            service: "search",
+            path,
+            body,
+          }),
+          cache: "no-store",
+          signal: AbortSignal.timeout(35000),
+        })
+      : await fetch(base + path, {
+          method: body ? "POST" : "GET",
+          body: body ? JSON.stringify(body) : undefined,
+          headers: {
+            Authorization: "Bearer " + token,
+            ...(body ? { "Content-Type": "application/json" } : {}),
+          },
+          redirect: "error",
+          cache: "no-store",
+          credentials: "omit",
+          signal: AbortSignal.timeout(20000),
+        });
   if (res.status === 403) {
     const detail = await res.json().catch(() => null);
     const info = JSON.stringify(detail?.error ?? {});
@@ -66,6 +83,9 @@ export async function performanceReport(
   days: number,
   filter: string,
   country = "",
+  period?: { startDate: string; endDate: string },
+  dimension: "query" | "page" | "country" | "date" = "query",
+  exact = false,
 ) {
   const date = (offset: number) =>
     new Intl.DateTimeFormat("sv-SE", {
@@ -74,15 +94,15 @@ export async function performanceReport(
       month: "2-digit",
       day: "2-digit",
     }).format(new Date(Date.now() - offset * 86400000));
-  const startDate = date(days + 2),
-    endDate = date(3);
+  const startDate = period?.startDate ?? date(days + 2),
+    endDate = period?.endDate ?? date(3);
   const data = await request(
     token,
     "/" + encodeURIComponent(site) + "/searchAnalytics/query",
     {
       startDate,
       endDate,
-      dimensions: ["query"],
+      dimensions: [dimension],
       type: "web",
       rowLimit: 25000,
       ...(filter || country
@@ -94,7 +114,7 @@ export async function performanceReport(
                     ? [
                         {
                           dimension: "query",
-                          operator: "contains",
+                          operator: exact ? "equals" : "contains",
                           expression: filter,
                         },
                       ]

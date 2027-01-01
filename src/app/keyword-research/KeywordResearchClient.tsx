@@ -255,11 +255,11 @@ export default function KeywordResearchClient({ userName, userEmail, userImage, 
     downloadCsv("shopes-imported-serp-data.csv", csv);
   }
 
-  return <><SiteHeader active="/keyword-research" menu={<UserMenu name={userName} email={userEmail} image={userImage} signOutAction={signOutAction} />}/><main className="work"><h1>Keyword Research</h1>
+  return <><SiteHeader active="/keyword-research" menu={<UserMenu name={userName} email={userEmail} image={userImage} signOutAction={signOutAction} />}/><main className="work"><h1>Keywords Explorer</h1>
 <QueryReport />
-    <details>
-      <summary>Local keyword ideas and estimates</summary>
-      <p>These suggestions and CPC estimates use local rules. They are separate from Google results.</p>
+    <details id="ideas">
+      <summary>Keyword groups & local brainstorming</summary>
+      <p>Local suggestions are for brainstorming. Search demand is unverified.</p>
     <form className={styles.searchForm} onSubmit={generate}>
       <label className={styles.seedLabel} htmlFor="seed">{t("seedKeyword")}</label>
       <div className={styles.searchRow}>
@@ -308,13 +308,13 @@ export default function KeywordResearchClient({ userName, userEmail, userImage, 
       {!generated ? <div className={styles.empty}><div><Search size={24} /></div><h3>Your keyword list starts here</h3><p>Enter a seed phrase above. Shopes will generate deterministic keyword ideas in your browser without external API calls.</p></div> : filtered.length === 0 ? <div className={styles.empty}><h3>No matching ideas</h3><p>Try another filter or seed keyword.</p></div> : <>
         <div className={styles.tableWrap}><table><thead><tr>
           <th><input aria-label="Select all visible keywords" type="checkbox" checked={visible.length > 0 && visible.every((item) => selected.includes(item.normalized))} onChange={(event) => setSelected(event.target.checked ? Array.from(new Set([...selected, ...visible.map((item) => item.normalized)])) : selected.filter((phrase) => !visible.some((item) => item.normalized === phrase)))} /></th>
-          <th>Keyword</th><th>Category</th><th>Type</th><th>Intent</th><th>Words</th><th>Opportunity</th><th>Modelled CPC (USD)</th><th>Verified metrics</th>
+          <th>Keyword</th><th>Category</th><th>Type</th><th>Intent</th><th>Words</th><th>Opportunity</th><th>CPC</th><th>Verified metrics</th>
         </tr></thead><tbody>{visible.map((item: KeywordIdea) => <tr key={item.normalized}>
           <td><input type="checkbox" aria-label={"Select " + item.phrase} checked={selected.includes(item.normalized)} onChange={(event) => setSelected(event.target.checked ? [...selected, item.normalized] : selected.filter((phrase) => phrase !== item.normalized))} /></td>
           <td className={styles.keyword}>{item.phrase}{item.longTail && <span className={styles.longTail}>LONG-TAIL</span>}</td>
           <td>{item.category}</td><td>{item.kind}</td><td><span className={styles.intent}>{item.intent}</span></td><td>{item.wordCount}</td>
           <td><span className={styles.score}>{item.opportunityScore}</span><small className={styles.scoreLabel}>heuristic / 100</small></td>
-          <td><span className={styles.cpcEstimate}>${item.estimatedCpcLowUsd.toFixed(2)}–${item.estimatedCpcHighUsd.toFixed(2)}</span><small className={styles.scoreLabel}>low confidence</small></td>
+          <td>N/A</td>
           <td><span className={styles.unavailable}>Not available</span></td>
         </tr>)}</tbody></table></div>
         <div className={styles.tableFooter}><span>{selected.length ? (selected.length + " selected · ") : ""}Showing {(page - 1) * PAGE_SIZE + 1}–{Math.min(page * PAGE_SIZE, filtered.length)} of {filtered.length}</span><div><button disabled={page <= 1} onClick={() => setPage(page - 1)}>Previous</button><span>Page {page} of {pageCount}</span><button disabled={page >= pageCount} onClick={() => setPage(page + 1)}>Next</button></div></div>
@@ -341,7 +341,6 @@ export default function KeywordResearchClient({ userName, userEmail, userImage, 
       <p><strong>Relevance (0–100):</strong> based on overlap between seed tokens and candidate phrase tokens, with a bonus when the normalized phrase contains the seed.</p>
       <p><strong>Shopes Opportunity Score (0–100):</strong> round(0.45 × specificity + 0.40 × relevance + intent bonus). Intent bonuses are informational 8, commercial 12, transactional 10, local 7, navigational 0, unclassified 3; capped at 100. This is a prioritization heuristic, not a ranking probability or Keyword Difficulty score.</p>
       <p><strong>Data provenance:</strong> generated phrases are labelled locally generated; imported rows retain their file label and import timestamp. Importing a dataset does not verify its origin or make it live Google data.</p>
-      <p><strong>Modelled CPC (USD):</strong> broad intent-based ranges (informational $0.05–$1.25; commercial $0.25–$2.75; transactional $0.35–$3.50; local $0.20–$2.50; navigational $0.05–$1.50; unclassified $0.05–$1.75). These ranges are uncalibrated, low-confidence placeholders—not market observations or predictions. They do not vary by country or niche. <strong>Unavailable without verified sources:</strong> monthly search volume, measured CPC, organic keyword difficulty, live rankings, and historical trends. Market selection is metadata only and does not imply market-specific search metrics.</p>
     </details>
 
     

@@ -1,4 +1,4 @@
-import { clean, projectUrl } from "./workspace.ts";
+import { clean, projectUrl, observation } from "./workspace.ts";
 type Statement = {
   bind(...args: unknown[]): Statement;
   first(): Promise<{ origin: string } | null>;
@@ -53,6 +53,17 @@ export async function workspaceRequest(
             ).all()
           ).results,
         );
+      if (url.searchParams.get("view") === "overview") {
+        const history = await stmt(
+          "SELECT id,kind,rows,score,saved,CASE WHEN kind='search' THEN payload END AS payload FROM snapshots WHERE owner=? AND project=? ORDER BY saved DESC,id DESC LIMIT 40",
+          project,
+        ).all();
+        const events = await stmt(
+          "SELECT id,kind,saved,payload FROM observations WHERE owner=? AND project=? ORDER BY saved DESC,id DESC LIMIT 60",
+          project,
+        ).all();
+        return json({ history: history.results, events: events.results });
+      }
       const id = url.searchParams.get("id");
       return json(
         (
@@ -77,7 +88,10 @@ export async function workspaceRequest(
       const { name, market, language } = input;
       if (
         ![name, market, language].every(
-          (v,i) => typeof v === "string" && v.trim() && v.length <= (i===0?80:6000),
+          (v, i) =>
+            typeof v === "string" &&
+            v.trim() &&
+            v.length <= (i === 0 ? 80 : 6000),
         )
       )
         return fail("Check project fields.");
@@ -115,6 +129,55 @@ export async function workspaceRequest(
           project,
         ).run();
       return json({ ok: true });
+    }
+    if (action === "forget" && typeof input.id === "string") {
+      await stmt(
+        "DELETE FROM observations WHERE owner=? AND project=? AND id=?",
+        project,
+        input.id,
+      ).run();
+      return json({ ok: true });
+    }
+    if (action === "observe") {
+      const row = await stmt(
+        "SELECT origin FROM projects WHERE owner=? AND id=?",
+        project,
+      ).first();
+      if (!row) return fail("Project unavailable.", 404);
+      let data;
+      try {
+        data = observation(kind, input.data, row.origin);
+      } catch {
+        return fail(
+          "Choose a matching project. Use up to 250 keywords or 25 public sources.",
+        );
+      }
+      const payload = JSON.stringify(data);
+      if (new TextEncoder().encode(payload).length > 150000)
+        return fail("Reduce the selection.", 413);
+      const now = Date.now();
+      const applied = await stmt(
+        "INSERT INTO observations(owner,project,id,kind,saved,payload) SELECT ?,?,?,?,?,? WHERE (SELECT count(*) FROM observations WHERE owner=? AND project=? AND saved>?)<30",
+        project,
+        id,
+        kind,
+        now,
+        payload,
+        owner,
+        project,
+        now - 60000,
+      ).run();
+      if (!applied.meta.changes)
+        return fail("Too many saves. Try again in one minute.", 429);
+      await stmt(
+        "DELETE FROM observations WHERE owner=? AND project=? AND kind=? AND id IN (SELECT id FROM observations WHERE owner=? AND project=? AND kind=? ORDER BY saved DESC,id DESC LIMIT -1 OFFSET 20)",
+        project,
+        kind,
+        owner,
+        project,
+        kind,
+      ).run();
+      return json({ id });
     }
     if (action !== "save") return fail("Unknown action.");
     const row = await stmt(

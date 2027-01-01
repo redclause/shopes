@@ -28,14 +28,14 @@ const features = [
   ],
   [
     "/keyword-research",
-    "Keyword Research",
+    "Keywords Explorer",
     "See which searches bring people to your store with Google Search Console.",
     Search,
   ],
   [
     "/product-intelligence",
     "Product Intelligence",
-    "Review prices, images and product descriptions alongside two competitors.",
+    "Review prices, images and product descriptions alongside up to four competitors.",
     PackageSearch,
   ],
   [
@@ -111,12 +111,10 @@ export default function Home({ user, signOutAction }: HomeClientProps) {
           <div className="wrap">
             <div className={s.copy}>
               <h1>
-                Find what’s holding <br />
-                your store <span>back.</span>
+                Search intelligence <br />for <span>online stores.</span>
               </h1>
               <p>
-                Check your storefront, research keywords and fix gaps in your
-                product listings.
+                Discover search opportunities, compare listings and fix technical issues across your storefront.
               </p>
               <form onSubmit={startAudit}>
                 <Globe2 size={20} />
@@ -146,66 +144,7 @@ export default function Home({ user, signOutAction }: HomeClientProps) {
                 </Link>
               </div>
             </div>
-            <svg
-              aria-hidden="true"
-              className={s.art}
-              viewBox="0 0 440 335"
-              fill="none"
-            >
-              <defs>
-                <pattern
-                  id="grid"
-                  width="27"
-                  height="27"
-                  patternUnits="userSpaceOnUse"
-                >
-                  <circle cx="2" cy="2" r="1.4" fill="#8db5d9" opacity=".5" />
-                </pattern>
-              </defs>
-              <rect width="432" height="325" fill="url(#grid)" />
-              <g
-                transform="rotate(-9 209 179)"
-                stroke="#0c2846"
-                strokeWidth="5"
-                strokeLinejoin="round"
-              >
-                <path fill="#338cb0" d="M102 88H308L349 297H125Z" />
-                <path fill="#49ddf5" d="M102 88H285L301 290H72Z" />
-                <path
-                  d="M139 116V70a49 49 0 0 1 98 0v46"
-                  stroke="#0c2846"
-                  strokeWidth="16"
-                />
-                <path
-                  d="M139 116V70a49 49 0 0 1 98 0v46"
-                  stroke="#fff"
-                  strokeWidth="8"
-                />
-                <path d="M108 253h159" strokeWidth="4" />
-                <path
-                  d="M116 252v-42h27v42m22 0v-70h27v70m22 0V148h27v104"
-                  fill="#fff"
-                />
-              </g>
-              <g stroke="#0c2846" strokeWidth="6" strokeLinejoin="round">
-                <path
-                  d="M323 203l77 69q11 11-2 24t-24 1l-73-76"
-                  fill="#ff8b3d"
-                />
-                <circle cx="268" cy="153" r="89" fill="#fff" />
-                <circle cx="268" cy="153" r="74" fill="#d7f9ff" />
-                <path
-                  d="M216 185l36-37 23 15 43-54m-33 4 33-4-1 33"
-                  stroke="#1363ac"
-                  strokeWidth="10"
-                />
-              </g>
-              <path
-                d="M57 50v38M38 69h38m302 0v34m-17-17h34M39 196v24m-12-12h24"
-                stroke="#ff994f"
-                strokeWidth="6"
-              />
-            </svg>
+            <nav className={s.jump} aria-label="Start exploring"><h2>Explore your store</h2>{[["/dashboard#explorer","Inspect a domain"],["/dashboard#rank","Track your rankings"],["/product-intelligence","Compare product pages"],["/backlink-maker","Verify referring pages"]].map(([url,txt])=><a href={url} key={url}>{txt}<ArrowRight size={15}/></a>)}</nav>
           </div>
         </section>
         <section className="wrap" id="platform">

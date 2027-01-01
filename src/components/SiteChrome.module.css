@@ -96,3 +96,4 @@
     color: var(--blue);
   }
 }
+@media(max-width:1150px){.desktop{display:none}.mobile{display:block;position:relative;order:-1}.mobile nav{position:absolute;display:grid;left:0;top:42px;background:white;color:var(--ink);width:240px;padding:12px;border:1px solid var(--line)}.mobile a{padding:9px}.mobile summary{display:flex;cursor:pointer}}

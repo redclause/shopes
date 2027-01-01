@@ -22,6 +22,7 @@ function storage() {
       "utf8",
     ),
   );
+  conn.exec(readFileSync(new URL("../migrations/0002_observations.sql",import.meta.url),"utf8"));
   const db = {
     prepare(sql) {
       const p = conn.prepare(sql);
@@ -195,4 +196,16 @@ test("Search Console distinguishes API, consent and property permissions",async 
  await assert.rejects(properties("test"),/read-only/);
  reason="forbidden";
  await assert.rejects(performanceReport("test","sc-domain:example.com",28,""),/selected property/);
+});
+test("observation history and deletion respect project ownership",async()=>{
+ const call=storage();const project=(await call("a",create)).data.id;
+ const input={action:"observe",project,kind:"list",data:{name:"Orders",keywords:["shoes","shoes"]}};
+ const suffix="?view=overview&project="+project;
+ const first=await call("a",input);assert.equal(first.status,200);
+ assert.equal((await call("b",input)).status,404);
+ assert.equal((await call("b",undefined,suffix)).data.events.length,0);
+ await call("b",{action:"forget",id:first.data.id,project});
+ assert.equal((await call("a",undefined,suffix)).data.events.length,1);
+ await call("a",{action:"deleteProject",project});
+ assert.equal((await call("a",undefined,suffix)).data.events.length,0);
 });

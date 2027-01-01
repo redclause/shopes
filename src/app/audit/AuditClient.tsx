@@ -44,6 +44,7 @@ export default function AuditClient({ userName, userEmail, userImage, signOutAct
 
   useEffect(() => {
     const requestedUrl = new URLSearchParams(window.location.search).get("url");
+    if(new URLSearchParams(window.location.search).get("mode")==="page")switchMode(false);
     if (requestedUrl){setUrl(requestedUrl);switchMode(new URLSearchParams(window.location.search).get("mode")==="site")}
   }, []);
 

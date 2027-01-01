@@ -69,7 +69,7 @@ test("CSV escaping quotes values and neutralizes spreadsheet formulas", () => {
   assert.match(csv, /Shopes Opportunity Score/);
   assert.match(csv, /Category/);
   assert.match(csv, /Modelled CPC low \(USD\)/);
-  assert.match(csv, /Low — uncalibrated heuristic/);
+  assert.match(csv, /"N\/A","N\/A","Unavailable"/);
   assert.match(csv, /Unavailable/);
 });
 

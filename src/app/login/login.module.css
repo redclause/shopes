@@ -59,3 +59,6 @@
   color: #53677e;
   font-size: 12px;
 }
+.shell{background:#eef3f8;border-top:52px solid var(--navy);font-family:var(--font-body)}
+.card{border-top:3px solid #34c5de;padding:30px 28px}
+.content h1{letter-spacing:-.5px;color:var(--navy)}

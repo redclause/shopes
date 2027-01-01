@@ -42,7 +42,7 @@ export default async function DashboardPage() {
   }
 
   return (
-    <Workspace
+    <Workspace account={<><h2>{displayName}</h2><p>{user.email}</p><form action={signOutAction}><button>Sign out</button></form></> }
       keywords={t("keywordResearch")}
       menu={
         <UserMenu

@@ -14,7 +14,7 @@ import { storefront } from "../lib/storefront";
 
 import s from "./StoreScan.module.css";
 
-const modes = ["Website", "Facebook", "Amazon", "TikTok Shop"];
+const modes = ["Website", "Facebook", "Instagram", "Amazon", "TikTok Shop", "Etsy", "eBay"];
 type Source = { mode: string; address: string; follow: boolean };
 type Result = Report & {
   input: Source;
@@ -42,7 +42,7 @@ export default function StoreScan({
   const [done, mark] = useState(new Set<string>());
   const active = useRef<AbortController | null>(null),
     field = useRef<HTMLInputElement>(null);
-  const facebook = mode === "Facebook";
+  const facebook = mode === "Facebook"||mode==="Instagram";
   useEffect(() => {
     function select(event: Event) {
       if (active.current) return;
@@ -56,9 +56,11 @@ export default function StoreScan({
         field.current?.focus({ preventScroll: true }),
       );
     }
+    function fill(event:Event){if(!active.current){choose("Website");edit((event as CustomEvent).detail);warn("")}}
+    window.addEventListener("shopes:fill",fill);
     window.addEventListener("shopes:scan-project", select);
     return () => {
-      window.removeEventListener("shopes:scan-project", select);
+      window.removeEventListener("shopes:scan-project", select);window.removeEventListener("shopes:fill",fill);
       active.current?.abort();
     };
   }, []);
@@ -211,7 +213,7 @@ export default function StoreScan({
                 disabled={!!status}
                 aria-pressed={mode === m}
                 onClick={() => {
-                  if (m === "Facebook" && metaEnabled) {
+                  if ((m === "Facebook"||m==="Instagram") && metaEnabled) {
                     location.hash = "meta";
                     return;
                   }
@@ -246,7 +248,7 @@ export default function StoreScan({
                         ? "Enter a store or product URL"
                         : mode === "Amazon"
                           ? "Paste an Amazon product or store link"
-                          : "Paste a TikTok Shop product link"
+                          : "Paste a "+mode+" product link"
                     }
                     disabled={!!status}
                     value={address}

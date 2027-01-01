@@ -1,5 +1,10 @@
 "use client";
-import { SaveReport } from "./AccountProjects";
+import { useConnections } from "./Connections";
+import Grid from "./DataTable";
+import { Performance, type Source } from "./Organic";
+import { useScope } from "./Scope";
+import { range } from "../lib/trends";
+import { matches } from "../lib/workspace";
 import { useState, useRef, useMemo, useEffect, type ReactNode } from "react";
 import {
   catalog,
@@ -23,53 +28,6 @@ import { storefront } from "../lib/storefront";
 import { AdsPlanner } from "./AdsPlanner";
 import s from "./Reports.module.css";
 
-function Grid({
-  columns,
-  rows,
-}: {
-  columns: string[];
-  rows: (ReactNode[] | (() => ReactNode[]))[];
-}) {
-  const [offset, set] = useState(0);
-  const start = offset < rows.length ? offset : 0;
-  return (
-    <>
-      <div className={s.scroll}>
-        <table>
-          <thead>
-            <tr>
-              {columns.map((c) => (
-                <th key={c}>{c}</th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {rows.slice(start, start + 50).map((r, i) => (
-              <tr key={i}>
-                {(typeof r === "function" ? r() : r).map((v, j) => (
-                  <td key={j}>{v}</td>
-                ))}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      <div className={s.tools}>
-        {rows.length ? start + 1 : 0}–{Math.min(start + 50, rows.length)} of{" "}
-        {rows.length}
-        <button disabled={!start} onClick={() => set(start - 50)}>
-          Previous
-        </button>
-        <button
-          disabled={start + 50 >= rows.length}
-          onClick={() => set(start + 50)}
-        >
-          Next
-        </button>
-      </div>
-    </>
-  );
-}
 function Upload({
   label,
   load,
@@ -144,99 +102,26 @@ function Upload({
     </label>
   );
 }
-type GoogleOAuth = {
-  initTokenClient: (config: {
-    client_id: string;
-    scope: string;
-    include_granted_scopes: boolean;
-    prompt?:string; callback: (value: { access_token?: string;scope?:string }) => void;
-    error_callback: () => void;
-  }) => { requestAccessToken: () => void };
-};
-function googleAuth(): GoogleOAuth | undefined {
-  return (
-    window as unknown as { google?: { accounts?: { oauth2?: GoogleOAuth } } }
-  ).google?.accounts?.oauth2;
-}
 export function QueryReport({ dashboard = false }: { dashboard?: boolean }) {
-  const detailRef = useRef<HTMLDivElement>(null);
-  const [segment, setSegment] = useState("all");
-  const [country,target]=useState("");
-  const [dates, setDates] = useState<{
-    startDate: string;
-    endDate: string;
-  } | null>(null);
-  const [detail, setDetail] = useState<{
-    query: string;
-    pages: Awaited<ReturnType<typeof queryPages>>;
-  } | null>(null);
-  useEffect(() => {
-    if (detail) detailRef.current?.focus();
-  }, [detail]);
-  async function inspect(query: string) {
-    if (!dates || !site || busy) return;
-    wait(true);
-    warn("");
-    setDetail(null);
-    try {
-      const pages = await queryPages(token.current, site, dates, query,country);
-      setDetail({ query, pages });
-    } catch (e) {
-      warn(e instanceof Error?e.message:String(e));
-    } finally {
-      wait(false);
-    }
-  }
+  const { state } = useScope();
+  const { days, country, start, end, project, hash } = state;
+  const [snapshot, store] = useState<Source | null>(null);
   function clearDetails() {
-    setSegment("all");
-    setDates(null);
-    setDetail(null);
+    store(null);
   }
-  const [ads, enableAds] = useState(false);
-  const [id, setId] = useState(""),
-    [sites, setSites] = useState<string[]>([]),
+  const { status, error: connectionError } = useConnections();
+  const [sites, setSites] = useState<string[]>([]),
     [site, select] = useState("");
   const token = useRef("");
   const [busy, wait] = useState(false),
     [error, warn] = useState(""),
-    [days, period] = useState(28),
     [seed, term] = useState("");
   const [rows, show] = useState<ReturnType<typeof queries>>([]),
     [source, describe] = useState(""),
     [filter, search] = useState("");
-  useEffect(() => {
-    let active = true;
-    const fail = () => {
-      if (active)
-        warn(
-          "Google connection unavailable. Check client configuration or import Queries.csv in Keyword Research.",
-        );
-    };
-    fetch("/api/google-client-config", { cache: "no-store" })
-      .then((r) => r.json())
-      .then(({ clientId, adsPlanner }) => {
-        if (!active) return;
-        if (!clientId) return fail();
-        enableAds(adsPlanner === true);
-        const ready = () => {
-          if (active && googleAuth()) setId(clientId);
-          else fail();
-        };
-        if (googleAuth()) return ready();
-        const script = document.createElement("script");
-        script.src = "https://accounts.google.com/gsi/client";
-        script.async = true;
-        script.onload = ready;
-        script.onerror = fail;
-        document.head.appendChild(script);
-      })
-      .catch(fail);
-    return () => {
-      active = false;
-      token.current = "";
-    };
-  }, []);
+  const generation = useRef(0);
   function reset() {
+    generation.current++;
     clearDetails();
     token.current = "";
     term("");
@@ -244,54 +129,53 @@ export function QueryReport({ dashboard = false }: { dashboard?: boolean }) {
     select("");
     show([]);
     describe("");
-    search("");
     warn("");
+    wait(false);
   }
-  function connect() {
-    reset();
-    wait(true);
-    const fail = () => {
-      wait(false);
-      warn(
-        "Google authorization was not completed. Try again or use CSV in Keyword Research.",
-      );
-    };
-    try {
-      const oauth = googleAuth();
-      if (!oauth) return fail();
-      oauth
-        .initTokenClient({
-          client_id: id,
-          scope,
-          prompt:"select_account consent",
-          include_granted_scopes: false,
-          error_callback: fail,
-          callback: async (result) => {
-            if (!result.access_token) return fail();
-            if(result.scope&&!result.scope.split(/\s+/).some(v=>v===scope||v==="https://www.googleapis.com/auth/webmasters")){
-             wait(false);warn("Reconnect and grant read-only Search Console access.");return
-            }
-            try {
-              const list = await properties(result.access_token);
-              if (!list.length)
-                throw Error("No accessible Search Console properties.");
-              token.current = result.access_token;
-              setSites(list);
-              select(list[0]);
-              await run(list[0], days, "");
-            } catch (e) {
-              warn(e instanceof Error?e.message:String(e));
-            } finally {
-              wait(false);
-            }
-          },
-        })
-        .requestAccessToken();
-    } catch {
-      fail();
+  const visible =
+    !dashboard || ["overview", "search", "explorer", "rank", ""].includes(hash);
+  useEffect(() => {
+    if (!status || !state.ready) return;
+    if (!status.search) {
+      reset();
+      return;
     }
-  }
-  async function run(property = site, windowDays = days, phrase = seed.trim(),market=country) {
+    if (!visible || token.current) return;
+    const id = ++generation.current;
+    wait(true);
+    properties("stored")
+      .then(async (list) => {
+        if (id !== generation.current) return;
+        if (!list.length)
+          throw Error("No accessible Search Console properties.");
+        setSites(list);
+        token.current = "stored";
+        const choice = state.domain
+          ? list.find((x) => matches(state.domain, x))
+          : list[0];
+        if (!choice) {
+          warn(
+            "No Search Console access to this domain. Select a verified property.",
+          );
+          return;
+        }
+        select(choice);
+        await run(choice, days, "");
+      })
+      .catch((e) => {
+        if (id === generation.current) warn(e.message);
+      })
+      .finally(() => {
+        if (id === generation.current) wait(false);
+      });
+  }, [status, visible, state.ready]);
+  async function run(
+    property = site,
+    windowDays = days,
+    phrase = seed.trim(),
+    market = country,
+  ) {
+    const attempt = ++generation.current;
     wait(true);
     warn("");
     clearDetails();
@@ -299,103 +183,120 @@ export function QueryReport({ dashboard = false }: { dashboard?: boolean }) {
     describe("");
     search("");
     try {
+      const period = range(windowDays, start, end);
       const report = await performanceReport(
         token.current,
         property,
         windowDays,
-        phrase,market,
+        phrase,
+        market,
+        { startDate: period.startDate, endDate: period.endDate },
       );
-      setDates({ startDate: report.startDate, endDate: report.endDate });
+      if (attempt !== generation.current) return;
+      store({ ...period, site: property, country: market, phrase });
       show(report.rows);
       describe(
         [
-          "Google Search Console",
-          property,market,
+          "Search Console",
+          property,
+          market,
           report.startDate + " – " + report.endDate,
           phrase,
-          new Date().toISOString(),
         ]
           .filter(Boolean)
           .join(" · "),
       );
     } catch (e) {
-      warn(e instanceof Error?e.message:String(e));
+      warn(e instanceof Error ? e.message : String(e));
     } finally {
       wait(false);
     }
   }
-  const visible = useMemo(
-    () =>
-      rows.filter(
-        (r) =>
-          r.query.toLowerCase().includes(filter.trim().toLowerCase()) &&
-          (segment === "all" ||
-            (segment === "no-clicks"
-              ? r.clicks === 0 && r.impressions > 0
-              : r.position !== null && r.position >= 4 && r.position <= 20)),
-      ),
-    [rows, filter, segment],
-  );
-  const totals = queryTotals(visible);
+  const selection = [days, start, end, country, state.domain].join("|");
+  const seen = useRef(selection);
+  useEffect(() => {
+    if (seen.current === selection || busy) return;
+    seen.current = selection;
+    if (!token.current) return;
+    const next = sites.find((x) => state.domain && matches(state.domain, x));
+    if (state.domain && !next) {
+      select("");
+      show([]);
+      describe("");
+      store(null);
+      warn(
+        "No matching Search Console property. Reconnect with the store owner account.",
+      );
+      return;
+    }
+    if (next) select(next);
+    if (days || (start && end)) void run(next || site);
+    else {
+      describe("");
+      store(null);
+    }
+  }, [selection, busy]);
+  const [panel, choose] = useState("organic");
+  useEffect(() => {
+    if (hash === "ads" || hash === "organic") choose(hash);
+  }, [hash]);
   return (
     <>
-      {ads && id && (
-        <AdsPlanner
-          authorize={(requested, done) => {
-            try {
-              const oauth = googleAuth();
-              if (!oauth) return done();
-              oauth
-                .initTokenClient({
-                  client_id: id,
-                  scope: requested,
-                  include_granted_scopes: false,
-                  error_callback: () => done(),
-                  callback: (result) => done(result.access_token),
-                })
-                .requestAccessToken();
-            } catch {
-              done();
-            }
-          }}
-        />
-      )}
-      <section className={s.panel}>
-        <h2>Top keywords · Google Search Console</h2>
-        <p>
-          See the searches that surfaced your store in Google web results.
-          Read-only access ends when you leave this view or the token expires.
-          Google may omit queries. Up to 25,000 top rows, sorted here by
-          impressions.
-        </p>
+      <div className="line tabs">
+        <button
+          aria-pressed={panel === "organic"}
+          onClick={() => choose("organic")}
+        >
+          Organic search
+        </button>
+        <button aria-pressed={panel === "ads"} onClick={() => choose("ads")}>
+          Campaign keywords
+        </button>
+      </div>
+      {panel === "ads" &&
+        (status?.ads ? (
+          <AdsPlanner />
+        ) : (
+          <div className="paper">
+            <a href="/dashboard#integrations">
+              Connect an advertiser account →
+            </a>
+          </div>
+        ))}
+      <section hidden={panel === "ads"} className={s.panel}>
+        <div className="line">
+          <h2>Search performance</h2>
+          <span className="push" />
+          <a href="/dashboard#integrations">
+            {status?.search ? "Manage connection" : "Connect Search Console →"}
+          </a>
+        </div>
+        {connectionError && <p role="alert">{connectionError}</p>}
+        {!status?.search && !source && (
+          <p>
+            Connect a verified property for clicks, impressions and rankings.
+          </p>
+        )}
         <div className={s.tools}>
-          <button disabled={!id || busy} onClick={connect}>
-            {site ? "Reconnect" : "Connect Search Console"}
-          </button>
-          {!dashboard && (
+          {!dashboard && !site && (
             <Upload
-              label="Or import Queries.csv · English headers"
+              label="Import query data"
               disabled={busy}
               load={(data, name) => {
                 const q = queries(data);
                 reset();
                 show(q);
-                describe(
-                  "Local export · " +
-                    name +
-                    " · imported " +
-                    new Date().toISOString(),
-                );
+                describe("Local export · " + name);
               }}
             />
           )}
-          {(site || source) && (
+          {!site && source && (
             <button disabled={busy} onClick={reset}>
-              Clear session
+              Clear import
             </button>
           )}
         </div>
-        {site && (
+        {!!sites.length && (
           <div className={s.tools}>
             <label>
               Property
@@ -407,29 +308,16 @@ export function QueryReport({ dashboard = false }: { dashboard?: boolean }) {
                   void run(e.target.value);
                 }}
               >
+                {!site && (
+                  <option value="" disabled>
+                    Select a property
+                  </option>
+                )}
                 {sites.map((v) => (
                   <option key={v}>{v}</option>
                 ))}
               </select>
             </label>
-            <label>
-              Period
-              <select
-                disabled={busy}
-                value={days}
-                onChange={(e) => {
-                  period(+e.target.value);
-                  void run(site, +e.target.value);
-                }}
-              >
-                {[7, 28, 90].map((n) => (
-                  <option key={n} value={n}>
-                    {n} days
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>Country<select disabled={busy} value={country} onChange={e=>{target(e.target.value);void run(site,days,seed.trim(),e.target.value)}}>{Object.entries({"":"All countries",geo:"Georgia",usa:"United States",gbr:"United Kingdom",can:"Canada",aus:"Australia",deu:"Germany",fra:"France",esp:"Spain"}).map(([id,name])=><option key={id} value={id}>{name}</option>)}</select></label>
             <label>
               Query contains
               <input
@@ -449,123 +337,17 @@ export function QueryReport({ dashboard = false }: { dashboard?: boolean }) {
         {error && <p role="alert">{error}</p>}
         {source && (
           <>
-            <p>{source}</p>
-            {site&&dates&&visible.length>0&&<SaveReport property={site} kind="search" items={visible} period={dates.startDate+" – "+dates.endDate+(country?" "+country:"")}/>}
-            {dates && rows.length > 0 && (
-              <p>Select a query to see its landing pages for this period.</p>
-            )}
-            {!rows.length && (
-              <p>
-                No queries returned. Check the selected site, period and query
-                filter.
-              </p>
-            )}
-            <div className={s.tools}>
-              <label>
-                Filter loaded queries
-                <input
-                  disabled={busy}
-                  value={filter}
-                  onChange={(e) => {
-                    search(e.target.value);
-                    setDetail(null);
-                  }}
-                />
-              </label>
-              <label>
-                Show
-                <select
-                  disabled={busy}
-                  value={segment}
-                  onChange={(e) => {
-                    setSegment(e.target.value);
-                    setDetail(null);
-                  }}
-                >
-                  <option value="all">All queries</option>
-                  <option value="no-clicks">Impressions without clicks</option>
-                  <option value="positions">Average position 4–20</option>
-                </select>
-              </label>
-            </div>
-            <p aria-live="polite">
-              Filtered rows · {visible.length.toLocaleString()} queries ·{" "}
-              {totals.clicks.toLocaleString()} clicks ·{" "}
-              {totals.impressions.toLocaleString()} impressions ·{" "}
-              {totals.ctr === null
-                ? "N/A"
-                : (100 * totals.ctr).toFixed(2) + "%"}{" "}
-              CTR
+            <p>
+              {source}
+              {snapshot
+                ? " · Up to 25,000 queries. Google may omit searches."
+                : ""}
             </p>
-            {detail && (
-              <div
-                ref={detailRef}
-                tabIndex={-1}
-                role="region"
-                aria-label="Landing pages"
-              >
-                <div className={s.tools}>
-                  <strong>Landing pages for “{detail.query}”</strong>
-                  <button onClick={() => setDetail(null)}>Close</button>
-                </div>
-                {detail.pages.length ? (
-                  <Grid
-                    columns={[
-                      "Page (up to 25)",
-                      "Clicks",
-                      "Impressions",
-                      "Avg. position",
-                    ]}
-                    rows={detail.pages.map((r) => [
-                      httpUrl(r.page) ? (
-                        <a
-                          key="page"
-                          href={httpUrl(r.page)}
-                          target="_blank"
-                          rel="noreferrer"
-                        >
-                          {r.page}
-                        </a>
-                      ) : (
-                        r.page
-                      ),
-                      r.clicks,
-                      r.impressions,
-                      r.position?.toFixed(2) ?? "N/A",
-                    ])}
-                  />
-                ) : (
-                  <p>Google returned no pages for this query in this period.</p>
-                )}
-              </div>
-            )}
-            <Grid
-              key={source + filter + segment}
-              columns={[
-                "Search query",
-                "Clicks",
-                "Impressions",
-                "CTR",
-                "Avg. position",
-              ]}
-              rows={visible.map((r) => () => [
-                dates ? (
-                  <button
-                    className={s.query}
-                    disabled={busy}
-                    key="query"
-                    onClick={() => void inspect(r.query)}
-                  >
-                    {r.query}
-                  </button>
-                ) : (
-                  r.query
-                ),
-                r.clicks,
-                r.impressions,
-                r.ctr === null ? "N/A" : (100 * r.ctr).toFixed(2) + "%",
-                r.position?.toFixed(2) ?? "N/A",
-              ])}
+            <Performance
+              key={source}
+              report={snapshot}
+              rows={rows}
+              access={() => token.current}
             />
           </>
         )}
@@ -624,7 +406,7 @@ export function LinkReport() {
   );
   return (
     <section className={s.panel}>
-      <h2>Backlink checker</h2>
+      <h2 id="checker">Backlink checker</h2>
       <p>
         Check a public page for a link to your exact destination. Only the
         fetched HTML is checked. Use public URLs without private parameters.
@@ -1042,21 +824,22 @@ export function ChannelReport() {
   return (
     <section className={s.panel}>
       <h2>Compare listings by SKU or ID</h2>
-      <details><summary>Supported formats and limits</summary>
-      <p>
-        Upload just a channel export to check titles, prices and stock. Live
-        catalog checks appear separately for configured merchant accounts.
-      </p>
-      <p>
-        Compare a store with a channel export by shared SKU or ID. CSV, TSV,
-        flat JSON or RSS/Atom product feeds · 5 MB and 25,000 rows per file. Use
-        the same identifier in both exports. Public reads require browser access
-        and cover up to 10 pages. No background sync.
-      </p>
-      <p>
-        Columns: SKU, title, price, currency, availability. Use decimal points
-        and ISO currency codes. Changing a currency clears that upload.
-      </p>
+      <details>
+        <summary>Supported formats and limits</summary>
+        <p>
+          Upload just a channel export to check titles, prices and stock. Live
+          catalog checks appear separately for configured merchant accounts.
+        </p>
+        <p>
+          Compare a store with a channel export by shared SKU or ID. CSV, TSV,
+          flat JSON or RSS/Atom product feeds · 5 MB and 25,000 rows per file.
+          Use the same identifier in both exports. Public reads require browser
+          access and cover up to 10 pages. No background sync.
+        </p>
+        <p>
+          Columns: SKU, title, price, currency, availability. Use decimal points
+          and ISO currency codes. Changing a currency clears that upload.
+        </p>
       </details>
       <div className={s.tools}>
         <button
@@ -1065,9 +848,7 @@ export function ChannelReport() {
             first(null);
           }}
         >
-          {live
-            ? "Switch to file import"
-            : "Use public store URL"}
+          {live ? "Switch to file import" : "Use public store URL"}
         </button>
       </div>
       {live ? (

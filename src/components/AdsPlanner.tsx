@@ -1,22 +1,21 @@
 "use client";
 import { useRef, useState, useEffect } from "react";
 import {
-  adsScope,
   markets,
   languages,
   planRequest,
   type Plan,
   type PlanInput,
 } from "../lib/ads-planner";
+import DataTable from "./DataTable";
 import s from "./Reports.module.css";
 
-type Authorize = (scope: string, done: (token?: string) => void) => void;
-export function AdsPlanner({ authorize }: { authorize: Authorize }) {
+export function AdsPlanner() {
   const [accounts, setAccounts] = useState<
     { customer: string; manager: string; name: string }[]
   >([]);
   const [partial, setPartial] = useState(false);
-  const token = useRef("");
+
   const current = useRef(0);
   const [connected, connect] = useState(false),
     [busy, wait] = useState(false),
@@ -36,23 +35,9 @@ export function AdsPlanner({ authorize }: { authorize: Authorize }) {
   useEffect(
     () => () => {
       current.current++;
-      token.current = "";
     },
     [],
   );
-  function clear() {
-    current.current++;
-    token.current = "";
-    connect(false);
-    setAccounts([]);
-    setPartial(false);
-    wait(false);
-    warn("");
-    show(null);
-    search("");
-    pick([]);
-    edit((old) => ({ ...old, customer: "", manager: "", url: "", seed: "" }));
-  }
   function change(key: keyof PlanInput, value: string) {
     edit((old) => ({ ...old, [key]: value }));
     show(null);
@@ -64,20 +49,12 @@ export function AdsPlanner({ authorize }: { authorize: Authorize }) {
     const id = ++current.current;
     wait(true);
     warn("");
-    authorize(adsScope, async (access) => {
-      if (id !== current.current) return;
-      wait(false);
-      if (!access) {
-        warn("Google Ads permission was not granted.");
-        return;
-      }
-      wait(true);
+    void (async () => {
       try {
         const response = await fetch("/api/ads-plan", {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
-            Authorization: "Bearer " + access,
           },
           body: JSON.stringify({ action: "accounts" }),
           cache: "no-store",
@@ -90,7 +67,7 @@ export function AdsPlanner({ authorize }: { authorize: Authorize }) {
           warn(data.message || "No advertisers found.");
           return;
         }
-        token.current = access;
+
         setAccounts(data.accounts);
         setPartial(data.incomplete);
         const selected = data.accounts.length === 1 ? data.accounts[0] : null;
@@ -102,12 +79,15 @@ export function AdsPlanner({ authorize }: { authorize: Authorize }) {
         connect(true);
       } catch {
         if (id === current.current)
-          warn("Unable to list advertisers. Reconnect Google Ads.");
+          warn("Unable to list advertisers. Reconnect advertiser.");
       } finally {
         if (id === current.current) wait(false);
       }
-    });
+    })();
   }
+  useEffect(() => {
+    consent();
+  }, []);
   async function run() {
     const id = ++current.current;
     warn("");
@@ -126,7 +106,6 @@ export function AdsPlanner({ authorize }: { authorize: Authorize }) {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          Authorization: "Bearer " + token.current,
         },
         body: JSON.stringify(input),
         cache: "no-store",
@@ -136,11 +115,10 @@ export function AdsPlanner({ authorize }: { authorize: Authorize }) {
       const data = await res.json();
       if (id !== current.current) return;
       if (res.status === 401) {
-        token.current = "";
         connect(false);
       }
       if (!res.ok) {
-        warn(data.message || "Check Google Ads access.");
+        warn(data.message || "Check advertiser access.");
         return;
       }
       show(data);
@@ -167,24 +145,12 @@ export function AdsPlanner({ authorize }: { authorize: Authorize }) {
       : value.toLocaleString("en-US", { maximumFractionDigits: 6 });
   return (
     <section className={s.panel}>
-      <h2>Plan a Google Search campaign</h2>
-      <p>
-        Find keyword ideas for an advertiser account, even before your store
-        appears in Search Console. Google requests permission to manage ads.
-        Shopes uses the token on its server to list accessible advertisers and
-        check currency and request keyword ideas. This tool cannot create ads or
-        change budgets.
-      </p>
-      <div className={s.tools}>
-        {!connected && (
-          <button disabled={busy} onClick={consent}>
-            Connect Google Ads
-          </button>
-        )}
-        {(connected || busy) && (
-          <button onClick={clear}>Clear Ads session</button>
-        )}
+      <div className="line">
+        <h2>Campaign keyword planner</h2>
+        <span className="push" />
+        <a href="/dashboard#integrations">Manage connection</a>
       </div>
+      {!connected && !busy && <button onClick={consent}>Retry</button>}
       {connected && (
         <form
           onSubmit={(e) => {
@@ -278,17 +244,17 @@ export function AdsPlanner({ authorize }: { authorize: Authorize }) {
           </fieldset>
         </form>
       )}
-      {busy && <p role="status">Waiting for Google Ads…</p>}
+      {busy && <p role="status">Waiting for advertiser…</p>}
       {error && <p role="alert">{error}</p>}
       {plan && (
         <>
           <p>
-            Google Ads · {plan.checkedAt} · Google Search · up to 100 ideas.
-            Monthly searches are estimates. Competition refers to advertisers.
+            {plan.checkedAt} · Campaign estimates · up to 100 ideas. Monthly
+            searches are estimates. Competition refers to advertisers.
             Top-of-page bids are historical estimates in {plan.currency}.
           </p>
           {!plan.rows.length ? (
-            <p>Google returned no ideas. Try another phrase or market.</p>
+            <p>No ideas returned. Try another phrase or market.</p>
           ) : (
             <>
               <div className={s.tools}>
@@ -310,66 +276,52 @@ export function AdsPlanner({ authorize }: { authorize: Authorize }) {
                 </label>
                 <span>{ideas.length} ideas</span>
               </div>
-              <div className={s.scroll}>
-                <table>
-                  <thead>
-                    <tr>
-                      {[
-                        "Add",
-                        "Keyword",
-                        "Avg. monthly searches",
-                        "Ad competition",
-                        "Avg. CPC (" + plan.currency + ")",
-                        "Low bid",
-                        "High bid",
-                        "Monthly history",
-                      ].map((label) => (
-                        <th key={label}>{label}</th>
+              <DataTable
+                name="campaign-ideas"
+                columns={[
+                  "Keyword",
+                  "Add",
+                  "Monthly volume",
+                  "Ad competition",
+                  "CPC (" + plan.currency + ")",
+                  "Low bid",
+                  "High bid",
+                  "Monthly history",
+                ]}
+                rows={ideas.map((r) => [
+                  r.keyword,
+                  <input
+                    key="add"
+                    type="checkbox"
+                    aria-label={"Add " + r.keyword}
+                    checked={chosen.includes(r.keyword)}
+                    onChange={(e) =>
+                      pick(
+                        e.target.checked
+                          ? [...chosen, r.keyword]
+                          : chosen.filter((k) => k !== r.keyword),
+                      )
+                    }
+                  />,
+                  r.volume ?? "N/A",
+                  r.competition ?? "N/A",
+                  price(r.cpc),
+                  price(r.low),
+                  price(r.high),
+                  r.history.length ? (
+                    <details key="history">
+                      <summary>By month</summary>
+                      {r.history.map((h) => (
+                        <p key={h.date}>
+                          {h.date} · {h.searches ?? "N/A"}
+                        </p>
                       ))}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {ideas.map((r) => (
-                      <tr key={r.keyword}>
-                        <td>
-                          <input
-                            type="checkbox"
-                            aria-label={"Select " + r.keyword}
-                            checked={chosen.includes(r.keyword)}
-                            onChange={(e) =>
-                              pick(
-                                e.target.checked
-                                  ? [...chosen, r.keyword]
-                                  : chosen.filter((k) => k !== r.keyword),
-                              )
-                            }
-                          />
-                        </td>
-                        <td>{r.keyword}</td>
-                        <td>{r.volume ?? "N/A"}</td>
-                        <td>{r.competition ?? "N/A"}</td>
-                        <td>{price(r.cpc)}</td>
-                        <td>{price(r.low)}</td>
-                        <td>{price(r.high)}</td>
-                        <td>
-                          {r.history.length ? (
-                            <details>
-                              <summary>View months</summary>
-                              {r.history.map((h) => (
-                                <p key={h.date}>
-                                  {h.date} · {h.searches ?? "N/A"}
-                                </p>
-                              ))}
-                            </details>
-                          ) : (
-                            "N/A"
-                          )}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+                    </details>
+                  ) : (
+                    "N/A"
+                  ),
+                ])}
+              />
               {chosen.length > 0 && (
                 <label>
                   Campaign shortlist ({chosen.length})

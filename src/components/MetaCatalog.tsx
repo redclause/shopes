@@ -78,10 +78,13 @@ export default function MetaCatalog() {
         if (data.match) {
           setBusiness(data.match.id);
           setCatalogs(data.match.catalogs);
-          if (data.match.catalogs.length === 1)
+          if(data.preferred)setCatalog(data.preferred);
+          else if (data.match.catalogs.length === 1)
             setCatalog(data.match.catalogs[0].id);
         }
-        if (data.partial && data.match)
+        if(data.restored)setNote("Last catalog verified with Meta.");
+        else if(!data.match&&!data.choices?.length)setNote("Meta did not list any catalogs. Find one by ID to remember it for this account.");
+        else if (data.partial && data.match)
           setNote("Some catalogs could not be listed.");
       }
     }
@@ -227,6 +230,7 @@ export default function MetaCatalog() {
           )}
         </div>
       </header>
+      {ready&&catalog&&<div className={s.line}><strong>{catalogs.find(c=>c.id===catalog)?.name}</strong><span>Catalog ID <code>{catalog}</code></span><button type="button" onClick={async()=>{try{await navigator.clipboard.writeText(catalog);setNote("Catalog ID copied.")}catch{window.prompt("Copy catalog ID",catalog)}}}>Copy ID</button></div>}
       {ready && (!busy || catalogs.length > 0) && (
         <div className={s.line}>
           {businesses.length > 0 && (
