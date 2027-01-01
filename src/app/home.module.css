@@ -47,15 +47,15 @@
 }
 .copy button {
   border: 0;
-  background: var(--accent);
-  color: #321b0b;
+  background: var(--blue);
+  color: #fff;
   min-height: 46px;
   font-weight: bold;
   padding: 0 20px;
   font-size: 16px;
 }
 .copy button:hover {
-  background: #ffa365;
+  background: #0b5299;
 }
 .shortcuts,
 .bottom,
