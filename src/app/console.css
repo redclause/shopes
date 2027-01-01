@@ -889,3 +889,10 @@ body .work button.shopesInfo:is(:focus-visible,[aria-expanded="true"]) {color:#1
 .shopesTip>strong {display:block;font-size:14px;color:white}
 .shopesTip p,.shopesTip ul {margin:7px 0 0}
 .shopesTip ul {padding-left:16px}
+
+.work .paper.research {display:grid;grid-template-columns:minmax(0,1fr);gap:14px;margin-bottom:16px}
+.work .research .line {align-items:end;flex-wrap:wrap;gap:10px}
+.work .research label {display:grid;flex:1 1 260px;gap:5px;min-width:0;font-weight:600}
+body .work .paper.research label input {width:100%;min-width:0;border:1px solid #c7d3de;border-radius:5px;padding:8px 10px;height:36px;font-weight:400}
+body .work .paper.research .line button.research-run {background:#1267af;color:white;border-color:#1267af}
+.work .research [role=alert] {color:#a03222}

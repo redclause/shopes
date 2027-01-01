@@ -116,6 +116,9 @@ export function extractProduct(html: string, url: string): ProductData {
     : NaN;
   const currency =
     textValue(offerObj.priceCurrency) || meta["product:price:currency"] || "";
+  const specs = Array.isArray(offerObj.priceSpecification) ? offerObj.priceSpecification : [offerObj.priceSpecification];
+  const previous = specs.find(spec => spec && /^(?:https?:\/\/schema\.org\/)?StrikethroughPrice$/i.test(textValue(spec.priceType)) && textValue(spec.priceCurrency).toUpperCase()===currency.toUpperCase());
+  const prior = Number(textValue(previous?.price));
   const image = schema?.image;
   const schemaImages = Array.isArray(image) ? image.length : image ? 1 : 0;
   const imageCount = Math.max(imageTags.length, schemaImages);
@@ -153,6 +156,7 @@ export function extractProduct(html: string, url: string): ProductData {
     ]
       .map(textValue)
       .find((x) => /^(?:\d{8}|\d{12,14})$/.test(x)),
+    originalPrice: /^[a-z]{3}$/i.test(currency) && parsedPrice>0 && prior>parsedPrice && Number.isFinite(prior) ? prior : undefined,
     htmlImages: imageTags.length,
     title: clean(title).slice(0, 500) || undefined,
     description: clean(description).slice(0, 5000) || undefined,

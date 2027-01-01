@@ -58,7 +58,7 @@ export default function Workspace({
         )}
         {view === "explorer" && (
           <div className="line">
-            <a href="/product-intelligence#compare">Compare listings →</a>
+            <a href="/product-intelligence#compare">Competitor Analysis →</a>
             <a href="/backlink-maker">Referring pages →</a>
             <a href="/dashboard#projects">Technical issues →</a>
           </div>

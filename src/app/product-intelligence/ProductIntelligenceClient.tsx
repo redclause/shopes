@@ -2,6 +2,7 @@
 import InfoTip from "../../components/InfoTip";
 import { SiteHeader, SiteFooter } from "../../components/SiteChrome";
 
+import {Research} from "../../components/Research";
 import { Comparison } from "../../components/Comparison";
 import { ChannelReport } from "../../components/Reports";
 
@@ -100,9 +101,9 @@ function priorityClass(priority: ProductRecommendation["priority"]): string {
 
 export default function ProductIntelligenceClient({ userName, userEmail, userImage, signOutAction }: { userName: string; userEmail: string; userImage?: string | null; signOutAction: () => Promise<void> }) {
   const [url, setUrl] = useState("");
-  const [competitorUrls, setCompetitorUrls] = useState([""]);
+
   const [source,setSource]=useState(0);
- useEffect(()=>{function navigate(){setSource(location.hash==="#compare"?1:location.hash==="#catalog"?2:0)}navigate();window.addEventListener("hashchange",navigate);return()=>window.removeEventListener("hashchange",navigate)},[])
+ useEffect(()=>{function navigate(){setSource(location.hash==="#compare"?1:location.hash==="#catalog"?2:location.hash==="#discovery"?3:location.hash==="#sync"?4:0)}navigate();window.addEventListener("hashchange",navigate);return()=>window.removeEventListener("hashchange",navigate)},[])
   const [result, setResult] = useState<AnalysisResponse | null>(null);
   const [catalog, setCatalog] = useState<ProductData[]>([]);
   const [selectedCatalogIndex, setSelectedCatalogIndex] = useState(0);
@@ -112,8 +113,9 @@ export default function ProductIntelligenceClient({ userName, userEmail, userIma
   const [editedDescription, setEditedDescription] = useState("");
   const [copied, setCopied] = useState("");
 
+  useEffect(()=>{setEditedTitle("");setEditedDescription("");setError("");setCopied("")},[source]);
   const selectedCatalogProduct = catalog[selectedCatalogIndex];
-  const baseProduct = selectedCatalogProduct || result?.product;
+  const baseProduct = source===2?selectedCatalogProduct:source===0?result?.product:undefined;
   const activeProduct = useMemo(() => baseProduct ? ({
     ...baseProduct,
     title: editedTitle || baseProduct.title,
@@ -128,7 +130,7 @@ export default function ProductIntelligenceClient({ userName, userEmail, userIma
     setLoading(true);
     setError("");
     setResult(null);
-    setCatalog([]);
+
     setEditedTitle("");
     setEditedDescription("");
     setCopied("");
@@ -136,7 +138,7 @@ export default function ProductIntelligenceClient({ userName, userEmail, userIma
       const response = await fetch("/api/product-intelligence", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ url: url.trim(), competitors: competitorUrls.filter((value) => value.trim()) }),
+        body: JSON.stringify({ url: url.trim(), competitors: [] }),
       });
       const payload = await response.json() as AnalysisResponse & { error?: string };
       if (!response.ok) throw new Error(payload.error || "The product analysis could not be completed.");
@@ -195,18 +197,14 @@ export default function ProductIntelligenceClient({ userName, userEmail, userIma
   return (
     <><SiteHeader active="/product-intelligence" menu={<UserMenu name={userName} email={userEmail} image={userImage} signOutAction={signOutAction} />}/><main className="work"><h1>Product Intelligence</h1>
 <nav className="tool-tabs" aria-label="Product source">
-  {["Product URL","Compare listings","Import catalog"].map((name,i)=><button key={name} aria-pressed={source===i} disabled={loading} onClick={()=>{location.hash=["product","compare","catalog"][i];setSource(i)}}>{name}</button>)}
+  {[0,1,3,4,2].map(i=><button key={i} aria-pressed={source===i} disabled={loading} onClick={()=>{location.hash=["product","compare","catalog","discovery","sync"][i];setSource(i)}}>{["Product URL","Competitor Analysis","Import catalog","Product Discovery","Channel Sync Audit"][i]}</button>)}
   <a href="/dashboard#meta">Facebook &amp; Instagram ↗</a></nav>
-  <div hidden={source!==1}><ChannelReport /></div>
-  <div hidden={source===1}>
+  <Research tab={source} own={url} items={catalog}/>
+  {source===4&&<ChannelReport />}
+  <div hidden={source!==0&&source!==2}>
   <form hidden={source!==0} className={styles.sourceCard} onSubmit={runAnalysis}>
   <label htmlFor="product-url">Product page URL</label>
             <div className={styles.urlField}><Globe2 size={16} /><input id="product-url" value={url} onChange={(event) => setUrl(event.target.value)} placeholder="https://store.com/products/item" required /></div>
-            <div className={styles.competitorInputs}>
-              <label>Optional competitor URLs <span>Compare up to 4 public pages</span></label>
-              {competitorUrls.map((value, index) => <input aria-label={"Competitor URL "+(index+1)} key={index} value={value} onChange={(event) => setCompetitorUrls((current) => current.map((entry, i) => i === index ? event.target.value : entry))} placeholder={index === 0 ? "https://competitor.com/product" : "https://another-store.com/item"} />)}
-              {competitorUrls.length<4&&<button type="button" disabled={loading} onClick={()=>setCompetitorUrls([...competitorUrls,""])}>+ Add competitor</button>}
-            </div>
             <button className={styles.primaryButton} type="submit" disabled={loading}>{loading ? <LoaderCircle className={styles.spin} size={16} /> : <Search size={16} />}{loading ? "Analyzing page…" : "Run product audit"}<ArrowRight size={15} /></button>
           </form>
 
@@ -222,10 +220,10 @@ export default function ProductIntelligenceClient({ userName, userEmail, userIma
           </div>
         </div>
 
-        {result && <Comparison product={result.product} competitors={result.competitors} checked={result.checkedAt}/>}
-        {error && <div className={styles.errorBanner} role="alert"><CircleAlert size={17} />{error}</div>}
+        {source===0 && result && <Comparison product={result.product} competitors={result.competitors} checked={result.checkedAt}/>}
+        {(source===0||source===2)&&error && <div className={styles.errorBanner} role="alert"><CircleAlert size={17} />{error}</div>}
 
-        {catalog.length > 0 && (
+        {source===2 && catalog.length > 0 && (
           <section className={styles.catalogSection}>
             <div className={styles.sectionHeading}><div><span className={styles.sectionKicker}>CATALOG OVERVIEW</span><h2>Imported products <span>{catalog.length}</span></h2></div><span className={styles.mutedText}>Select a row to inspect its score</span></div>
             <div className={styles.catalogTableWrap}><table className={styles.catalogTable}><thead><tr><th>Product</th><th>Price</th><th>SEO title</th><th>Score</th><th /></tr></thead><tbody>

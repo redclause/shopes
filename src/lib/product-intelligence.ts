@@ -8,6 +8,7 @@ export type ProductData = {
   title?: string;
   description?: string;
   price?: number | null;
+  originalPrice?: number;
   currency?: string;
   brand?: string;
   category?: string;

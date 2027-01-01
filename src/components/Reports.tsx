@@ -1,4 +1,5 @@
 "use client";
+import {call as metaRequest} from "./MetaCatalog";
 import InfoTip from "./InfoTip";
 import { useConnections } from "./Connections";
 import Grid from "./DataTable";
@@ -947,12 +948,58 @@ function ListingCheck({
   );
 }
 
+function ConnectedCatalog({update}:{update:(feed:Feed|null)=>void}){
+  const [busy,setBusy]=useState(false),[note,setNote]=useState("")
+  const [options,list]=useState<{id:string,name:string}[]>([]),[choice,choose]=useState("")
+  const business=useRef(""),active=useRef<AbortController|null>(null)
+  useEffect(()=>()=>active.current?.abort(),[])
+  async function load(){
+    const ctrl=new AbortController()
+    active.current=ctrl
+    setBusy(true)
+    update(null)
+    setNote("")
+    try{
+      let id=choice
+      if(!options.length){
+        const data=await metaRequest("discover","","",ctrl.signal)
+        ctrl.signal.throwIfAborted()
+        const catalogs=data.match?.catalogs
+        if(!catalogs?.length)throw Error("Connect or select a catalog in Meta catalog.")
+        list(catalogs)
+        business.current=data.match.id
+        id=data.preferred||(catalogs.length===1?catalogs[0].id:"")
+        choose(id)
+        if(!id)return
+      }
+      const data=await metaRequest("scan",business.current,id,ctrl.signal)
+      ctrl.signal.throwIfAborted()
+      if(!data.rows?.length)throw Error("No products returned for this catalog.")
+      update({products:catalog(data.rows),file:"Meta · "+id+" · "+data.rows.length+" products"})
+      setNote("Only returned items are compared. Channel publication is not verified.")
+    }catch(e){
+      if(!ctrl.signal.aborted)setNote(e instanceof Error&&e.message?e.message:"Check your Meta connection.")
+    }finally{if(!ctrl.signal.aborted)setBusy(false)}
+  }
+  return <div>
+    <div className={s.tools}>
+      {!!options.length&&<select aria-label="Meta catalog" disabled={busy} value={choice} onChange={e=>{choose(e.target.value);update(null);setNote("")}}>
+        <option value="">Select catalog</option>
+        {options.map(c=><option key={c.id} value={c.id}>{c.name} · {c.id}</option>)}
+      </select>}
+      <button disabled={busy||!!options.length&&!choice} onClick={load}>{busy?"Loading…":options.length?"Read catalog":"Use connected catalog"}</button>
+      <a href="/dashboard#meta">Meta catalog ↗</a>
+    </div>
+    <p role="status">{note}</p>
+  </div>
+}
+
 export function ChannelReport() {
   const [auditOnly, setAuditOnly] = useState(true);
   const [live, toggle] = useState(true);
   const [a, first] = useState<Feed | null>(null),
     [b, second] = useState<Feed | null>(null),
-    [channel, select] = useState(channels[3]),
+    [channel, select] = useState(channels[4]),
     [issues, only] = useState(true);
   const audit = useMemo(() => (b ? auditCatalog(b.products) : []), [b]);
   const rows = useMemo(
@@ -962,7 +1009,7 @@ export function ChannelReport() {
   return (
     <section className={s.panel}>
       <h2>
-        Compare listings by SKU or ID{" "}
+        Channel Sync Audit{" "}
         <InfoTip title="Supported formats and limits">
           <p>
             Use CSV, TSV, flat JSON or RSS/Atom feeds. Each file can contain up
@@ -979,6 +1026,8 @@ export function ChannelReport() {
           </p>
         </InfoTip>
       </h2>
+      <p>Match your store and sales channel by shared SKU or ID to check price, stock and title differences.</p>
+      <h3>1. Your store</h3>
       <div className={s.tools}>
         <button
           onClick={() => {
@@ -1007,7 +1056,7 @@ export function ChannelReport() {
         />
       )}
       <label>
-        Compare with
+        2. Your sales channel
         <select
           value={channel}
           onChange={(e) => {
@@ -1020,16 +1069,10 @@ export function ChannelReport() {
           ))}
         </select>
       </label>
-      {["Facebook Shops", "Instagram Shopping", "TikTok Shop"].includes(
-        channel,
-      ) && (
-        <ListingCheck
-          key={"live-" + channel}
-          provider={channel === "TikTok Shop" ? "tiktok" : "meta"}
-          store={a}
-        />
-      )}
-      <FeedInput key={channel} label={channel} update={second} />
+      {["Facebook Shops","Instagram Shopping"].includes(channel)
+        ? <MetaMethod key={channel} update={second} channel={channel} store={a}/>
+        : <>{channel==="TikTok Shop"&&<ListingCheck provider="tiktok" store={a}/>}
+          <FeedInput key={channel} label={channel} update={second} /></>}
       <p>
         {a?.file || "Waiting for store"} · {b?.file || "Waiting for channel"}
       </p>
@@ -1094,4 +1137,18 @@ export function ChannelReport() {
       )}
     </section>
   );
+}
+
+function MetaMethod({update,channel,store}:{update:(feed:Feed|null)=>void,channel:string,store:Feed|null}){
+  const [mode,setMode]=useState("connected")
+  return <>
+    <label>Catalog source
+      <select value={mode} onChange={e=>{update(null);setMode(e.target.value)}}>
+        <option value="connected">Connected Meta catalog</option>
+        <option value="file">Upload export</option>
+        <option value="server">Server connection</option>
+      </select>
+    </label>
+    {mode==="connected"?<ConnectedCatalog update={update}/>:mode==="file"?<FeedInput label={channel} update={update}/>:<ListingCheck provider="meta" store={store}/>}
+  </>
 }

@@ -8,7 +8,7 @@ import { Download, Search, Infinity as MetaIcon } from "lucide-react";
 import s from "./MetaCatalog.module.css";
 class Expired extends Error {}
 
-async function call(
+export async function call(
   action = "",
   business = "",
   catalog = "",

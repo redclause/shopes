@@ -1,4 +1,5 @@
 "use client";
+import {terms} from "../lib/product-research";
 import {SaveObservation} from "./History";
 import {buildRecommendations} from "../lib/product-intelligence";
 import { scoreProduct, type ProductData } from "../lib/product-intelligence";
@@ -24,6 +25,7 @@ export function Comparison({
 }) {
   const pages = [product, ...competitors.filter((p) => !p.error)],
     failed = competitors.filter((p) => p.error);
+  const ownWords=new Set<string>(([product.title,product.description].join(" ")).normalize("NFKC").toLowerCase().match(/[\p{L}\p{M}\p{N}]+/gu)||[]);
   const fields: [string, (p: ProductData) => string | number | undefined][] = [
     ["Listing", (p) => p.title],
     ["Brand", (p) => p.brand],
@@ -43,6 +45,12 @@ export function Comparison({
           : (delta > 0 ? "+" : "") + delta + "%";
       },
     ],
+    ["Original price", p=>p.originalPrice&&p.currency?p.currency+" "+p.originalPrice:undefined],
+    ["Discount", p=>p.originalPrice&&p.price?Math.round((1-p.price/p.originalPrice)*1000)/10+"%":undefined],
+    ["Page keywords", p=>terms(p).join(", ")||undefined],
+    ["Terms missing from yours",p=>p===product?undefined:terms(p).filter(w=>!ownWords.has(w)).join(", ")||undefined],
+    ["Images",p=>p.imageCount],
+    ["Description",p=>p.description?.slice(0,240)],
     ["Availability", (p) => p.availability],
     ["Rating", (p) => p.rating],
     ["Reviews / ratings", (p) => p.reviewCount],
@@ -106,7 +114,7 @@ export function Comparison({
       </div>
       <p>
         {new Date(checked).toLocaleString()} · Original HTML before edits. A
-        dash means unknown or not applicable.
+        dash means unknown or not applicable. Keywords are extracted from page titles and descriptions. Discounts require an explicit previous price.
       </p>
       {failed.map((p, i) => (
         <p role="alert" key={i}>
