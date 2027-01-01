@@ -1,4 +1,5 @@
 "use client";
+import InfoTip from "../../components/InfoTip";
 import { SiteHeader, SiteFooter } from "../../components/SiteChrome";
 
 import { Comparison } from "../../components/Comparison";
@@ -242,7 +243,10 @@ export default function ProductIntelligenceClient({ userName, userEmail, userIma
             <section className={styles.scoreSection}>
               <div className={styles.scoreHero}>
                 <div className={styles.scoreRing} style={{ background: "conic-gradient(#1469b8 " + score.overall * 3.6 + "deg, #e0eaf3 0deg)" }}><div><strong>{score.overall}</strong><span>/100</span></div></div>
-                <div className={styles.scoreCopy}><span className={styles.sectionKicker}>{selectedCatalogProduct ? "CATALOG PRODUCT" : "PRODUCT AUDIT RESULT"}</span><h2>{activeProduct.title || "Untitled product"}</h2><p>{activeProduct.url || "Imported catalog record"}{activeProduct.brand ? " · " + activeProduct.brand : ""}</p><div className={styles.scoreMeta}><span className={styles.scoreStatus}>{score.overall >= 80 ? "Strong readiness" : score.overall >= 60 ? "Needs optimization" : "Priority improvements"}</span><span><ShieldCheck size={13} /> Evidence coverage {score.coverage}%</span></div></div>
+                <div className={styles.scoreCopy}><span className={styles.sectionKicker}>{selectedCatalogProduct ? "CATALOG PRODUCT" : "PRODUCT AUDIT RESULT"}</span><h2>{activeProduct.title || "Untitled product"} <InfoTip title="Analysis scope and limitations">
+<p>Scores reflect fields detected in the HTML or catalog. Missing fields lower the score. Coverage shows how much evidence was available. This check does not change the store or predict sales or rankings.</p>
+{result?.limitations?.length ? <ul>{result.limitations.map(item=><li key={item}>{item}</li>)}</ul>:null}
+</InfoTip></h2><p>{activeProduct.url || "Imported catalog record"}{activeProduct.brand ? " · " + activeProduct.brand : ""}</p><div className={styles.scoreMeta}><span className={styles.scoreStatus}>{score.overall >= 80 ? "Strong readiness" : score.overall >= 60 ? "Needs optimization" : "Priority improvements"}</span><span><ShieldCheck size={13} /> Evidence coverage {score.coverage}%</span></div></div>
                 <div className={styles.scoreStat}><span>Detected price</span><strong>{formatPrice(activeProduct)}</strong><small>{activeProduct.availability || "Availability not detected"}</small></div>
               </div>
 
@@ -280,8 +284,6 @@ export default function ProductIntelligenceClient({ userName, userEmail, userIma
               </div>
             </div>
 
-            <section className={styles.disclosure}><ShieldCheck size={16} /><div><strong>What this score means</strong><p>Scores are transparent heuristics based on accessible HTML and catalog fields—not conversion predictions, search rankings, or an AI model’s judgment. Missing page fields lower the score; evidence coverage tells you how much data was detected. No changes are made to a live store.</p>{result?.checkedAt && <small>Analyzed {new Date(result.checkedAt).toLocaleString()}</small>}</div></section>
-            {result?.limitations?.length ? <details className={styles.limitations}><summary>Analysis scope and limitations</summary><ul>{result.limitations.map((item) => <li key={item}>{item}</li>)}</ul></details> : null}
           </>
         )}
 

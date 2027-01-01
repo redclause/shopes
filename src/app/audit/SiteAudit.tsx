@@ -1,4 +1,5 @@
 "use client";
+import InfoTip from "../../components/InfoTip";
 import {
   type Finding,
   recommendation,
@@ -276,7 +277,7 @@ export default function SiteAudit({
           if (!busy) void run();
         }}
       >
-        <label htmlFor="site-start">Starting URL</label>
+        <label htmlFor="site-start">Starting URL</label><InfoTip title="Crawl limits"><p>Checks public HTML on this domain. Multi-page scans can use XML sitemaps. Keep this tab open until the scan finishes.</p></InfoTip>
         <div className={s.inputRow}>
           <input
             id="site-start"
@@ -314,7 +315,7 @@ export default function SiteAudit({
           )}
         </div>
       </form>
-      <p>Same origin · Public HTML and XML sitemaps · Keep this tab open</p>
+
       <p role="status">{message}</p>
       {!!report.length && (
         <>

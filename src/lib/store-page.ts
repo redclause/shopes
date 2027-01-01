@@ -29,7 +29,7 @@ const array = (x: unknown) => (Array.isArray(x) ? x : [x]);
 const object = (x: unknown): x is Obj =>
   !!x && typeof x === "object" && !Array.isArray(x);
 const present = (x: unknown) => typeof x === "string" && !!x.trim();
-export function productChecks(blocks: string[], path: string) {
+function productGraph(blocks: string[]) {
   const products: Obj[] = [];
   const ids = new Map<string, Obj>();
   for (const block of blocks) {
@@ -59,6 +59,10 @@ export function productChecks(blocks: string[], path: string) {
         if (child && typeof child === "object") stack.push(child);
     }
   }
+  return { products, ids };
+}
+export function productChecks(blocks: string[], path: string) {
+  const { products, ids } = productGraph(blocks);
   const checks: {
     id: string;
     title: string;
@@ -163,4 +167,66 @@ export function publicCatalog(html: string, address: string) {
     )
   )
     return { platform: "WooCommerce", origin: url.origin };
+}
+
+// Read only explicit Product records. A generic web page need not expose a catalog.
+export function catalogPreview(blocks: string[]) {
+  const { products, ids } = productGraph(blocks);
+  const text = (v: unknown) =>
+    typeof v === "string"
+      ? v.trim().slice(0, 256)
+      : typeof v === "number" && Number.isFinite(v)
+        ? String(v)
+        : "";
+  const resolve = (v: unknown) =>
+    object(v) ? ids.get(text(v["@id"])) || v : undefined;
+  const rows: Record<string, string>[] = [];
+  const seen = new Set<string>();
+  let missing = 0,
+    duplicates = 0;
+  for (const p of products) {
+    const offers = array(p.offers).map(resolve).filter(object);
+    const offer = offers.length === 1 ? offers[0] : undefined;
+    const id = [
+      p.sku,
+      p.productID,
+      p.gtin,
+      p.gtin13,
+      p.gtin14,
+      p.gtin12,
+      p.gtin8,
+      offer?.sku,
+    ]
+      .map(text)
+      .find(Boolean);
+    if (!id) {
+      missing++;
+      continue;
+    }
+    if (seen.has(id)) {
+      duplicates++;
+      continue;
+    }
+    seen.add(id);
+    if (rows.length >= 100) continue;
+    const spec = resolve(offer?.priceSpecification);
+    const price = text(offer?.price ?? spec?.price);
+    const currency = text(
+      offer?.priceCurrency ?? spec?.priceCurrency,
+    ).toUpperCase();
+    rows.push({
+      id,
+      title: text(p.name),
+      price: /^\d+(\.\d+)?$/.test(price) ? price : "",
+      currency: /^[A-Z]{3}$/.test(currency) ? currency : "",
+      availability: text(offer?.availability).split("/").pop() || "",
+    });
+  }
+  return {
+    rows,
+    found: products.length,
+    missing,
+    duplicates,
+    limited: seen.size > 100,
+  };
 }
