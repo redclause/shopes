@@ -82,6 +82,7 @@ export function connection(db: DB, owner: string, service: Service) {
     });
     const data = await response.json();
     if (!response.ok || !data.access_token) {
+      if (existing && data.error !== "invalid_grant") throw Error("Retry");
       if (existing && data.error === "invalid_grant")
         await statement(
           "DELETE FROM integrations WHERE owner=? AND service=? AND sealed=?",

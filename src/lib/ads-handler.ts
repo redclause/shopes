@@ -12,6 +12,7 @@ export async function handlePlan(
   request: Request,
   enabled: boolean,
   authorized: () => Promise<boolean>,
+  savedAccess?: () => Promise<string>,
 ) {
   if (!enabled) return failure(404, "Campaign planning is unavailable.");
   if (
@@ -20,7 +21,10 @@ export async function handlePlan(
   )
     return failure(403, "Use the Shopes dashboard.");
   if (!(await authorized())) return failure(401, "Sign into Shopes again.");
-  const bearer = request.headers.get("authorization") ?? "";
+  // Keep the original NextRequest stream. Workers need not clone or transfer it.
+  const bearer = savedAccess
+    ? "Bearer " + (await savedAccess())
+    : (request.headers.get("authorization") ?? "");
   if (!/^Bearer [\w.~+/-]{1,4096}={0,2}$/.test(bearer))
     return failure(401, "Reconnect advertising.");
   let plan: ReturnType<typeof planRequest>;
@@ -132,10 +136,14 @@ async function accounts(bearer: string) {
     });
     if (!res.ok)
       throw failure(
-        res.status === 401 ? 401 : 502,
+        [401, 403, 429].includes(res.status) ? res.status : 502,
         res.status === 429
           ? "advertising quota reached. Try later."
-          : "Unable to list advertising accounts. Reconnect with an account that has advertiser access.",
+          : res.status === 401
+            ? "Advertiser access expired. Reconnect in Settings → Integrations."
+            : res.status === 403
+              ? "Advertiser access denied. Check account permissions."
+              : "Unable to load advertisers. Please retry.",
       );
     return res.json();
   }
@@ -186,7 +194,7 @@ async function accounts(bearer: string) {
       return failure(
         400,
         incomplete
-          ? "Could not read advertiser accounts. Reconnect advertising and check your access."
+          ? "Could not read advertiser accounts. Check account permissions."
           : "No active advertiser account found. Connect a Google account with advertiser access.",
       );
     return Response.json(
@@ -203,6 +211,6 @@ async function accounts(bearer: string) {
   } catch (e) {
     return e instanceof Response
       ? e
-      : failure(502, "Unable to retrieve accounts. Reconnect advertising.");
+      : failure(502, "Unable to retrieve accounts. Please retry.");
   }
 }

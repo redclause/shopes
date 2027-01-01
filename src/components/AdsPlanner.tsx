@@ -79,7 +79,7 @@ export function AdsPlanner() {
         connect(true);
       } catch {
         if (id === current.current)
-          warn("Unable to list advertisers. Reconnect advertiser.");
+          warn("Unable to load advertisers. Please retry.");
       } finally {
         if (id === current.current) wait(false);
       }
