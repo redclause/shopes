@@ -152,6 +152,13 @@ export default function Referrals() {
         : r.hits.length
           ? "Competitors only"
           : "No match";
+  const gapSources=new Map<string,Set<string>>()
+  for(const row of rows)if(status(row)==="Competitors only"){
+    const source=domain(row.url)
+    const set=gapSources.get(source)||new Set<string>()
+    for(const hit of row.hits)set.add(hit.host)
+    gapSources.set(source,set)
+  }
   const subset = rows.filter((r) => filter === "All" || status(r) === filter);
   const options = [
     "All",
@@ -260,6 +267,7 @@ export default function Referrals() {
           </div>
           <div className={s.bar}>
             <b>{hosts[0]}</b>
+            <a href="/dashboard#monitors">Monitor a referring page →</a>
             <select
               aria-label="Result filter"
               value={filter}
@@ -273,6 +281,8 @@ export default function Referrals() {
               Export CSV
             </button>
           </div>
+          {hosts.length>1&&<details><summary>Link gap · {gapSources.size} referring hosts with competitor-only pages</summary><p>Only successfully checked pages are compared. A host may link to your site on another page.</p>
+            {!!gapSources.size&&<DataTable name="link-gap" columns={["Source host","Competitors linked","Domains","Example page"]} rows={[...gapSources].map(([host,set])=>[host,set.size,[...set].join(", "),rows.find(r=>status(r)==="Competitors only"&&domain(r.url)===host)?.url||""])}/>}</details>}
           {!busy&&rows.some(r=>!r.error)&&<SaveObservation kind="links" host={hosts[0]} data={{pages:rows.filter(r=>!r.error).map(r=>{const x=r.hits.find(v=>v.host===hosts[0]);return {source:r.url,url:x?.resolvedUrl||"",anchor:x?.anchorText||"",rel:x?.rel.join(" ")||""}})}}/>}
           <DataTable columns={["Source","Result","Destination","Anchor","Rel","Checked"]} rows={subset.flatMap(r=>(r.hits.length?r.hits:[null]).map(x=>[r.url,r.error||status(r),x?.resolvedUrl||"—",x?.anchorText||"—",x?.rel.join(", ")||"—",r.checked]))}/>
         </>

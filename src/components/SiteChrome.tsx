@@ -36,7 +36,7 @@ export function SiteHeader({
               }
             >
               {[
-                ...tools, ["/dashboard#brand","Brand Radar"],["/dashboard#ai","AI Studio"],["/dashboard#history","Reports"],["/dashboard#actions","Action Center"],["/dashboard#integrations","Integrations"],
+                ...tools, ["/dashboard#monitors","Daily monitoring"],["/dashboard#research","Competitor research"], ["/dashboard#brand","Brand Radar"],["/dashboard#ai","AI Studio"],["/dashboard#history","Reports"],["/dashboard#actions","Action Center"],["/dashboard#integrations","Integrations"],
                 ["/shops", "Shop Directory"],
                 ["/ai-small", "Snippet Preview"],
                 ["/blog", "Blog"],

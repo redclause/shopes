@@ -27,6 +27,8 @@ export function BrandRadar({
   );
   const current = report.find((x) => x.brand === active) || report[0];
   const gaps=useMemo(()=>answerGaps(brands,input),[brands,input])
+  const [previous,compare]=useState("")
+  const previousReport=useMemo(()=>brandReport([],brands,previous.split(/^---\s*$/m)),[brands,previous])
   const hosts=useMemo(()=>citations(input),[input]);
   const total = rows.reduce((n, r) => n + r.impressions, 0);
   return (
@@ -59,8 +61,13 @@ export function BrandRadar({
             onChange={(e) => paste(e.target.value)}
           />
         </label>
-        <small>Only pasted samples are counted. No external monitoring.</small>
+        <label>Previous answers (optional)<textarea rows={3} maxLength={50000} value={previous} onChange={e=>compare(e.target.value)}/></label>
+        <small>Compare equivalent prompts from the same service. Only pasted samples are counted. No external monitoring.</small>
       </details>
+      {!!report[0]?.samples&&!!previousReport[0]?.samples&&<DataTable name="visibility-change" columns={["Brand","Previous mention rate","Current mention rate","Change (pp)"]} rows={report.map((r,i)=>{
+        const before=100*previousReport[i].mentioned/previousReport[i].samples,after=100*r.mentioned/r.samples
+        return [r.brand,before.toFixed(1)+"%",after.toFixed(1)+"%",Number((after-before).toFixed(1))]
+      })}/>}
       {report.length>1&&input.trim()&&<details open><summary>Competitor mentions without {report[0].brand} · {gaps.length}</summary>
         <small>First brand compared with the other brands across the first 100 supplied answers.</small>
         {gaps.length>0&&<DataTable name="answer-gaps" columns={["Answer","Competitors mentioned","Excerpt"]} rows={gaps.map(g=>[g.number,g.others.join(", "),g.answer.slice(0,200)])}/>}

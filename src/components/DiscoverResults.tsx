@@ -4,6 +4,7 @@ import { discover, defaults } from "../lib/keyword-discovery";
 import type { Plan } from "../lib/ads-planner";
 import { Selection } from "./KeywordLibrary";
 import { useScope } from "./Scope";
+import {Clusters} from "./ResearchTools";
 import KeywordTable from "./KeywordTable";
 import { Drawer } from "./DataTable";
 const display = (value: number | null) =>
@@ -121,6 +122,7 @@ export default function DiscoverResults({
           {new Date(plan.checkedAt).toLocaleDateString()}
         </small>
       </div>
+      <Clusters ideas={matched} seed={seed} select={pick}/>
       <KeywordTable plan={plan}
         name="shopes-discover"
         selectionState={{ keys, set: pick }}

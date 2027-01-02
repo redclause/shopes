@@ -25,6 +25,9 @@ export default function ContentIdeas({
     [generated, mark] = useState(false);
   const controller = useRef<AbortController | null>(null);
   const current = items[selected];
+  const [audience,setAudience]=useState(""),[goal,setGoal]=useState(""),[related,setRelated]=useState("")
+  const brief=[current.description.trim(),audience.trim()&&"Audience · "+audience.trim(),goal.trim()&&"Goal · "+goal.trim(),related.trim()&&"Related phrases · "+related.trim()].filter(Boolean).join("\n")
+  const slug=topic.normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu,"-").replace(/^-|-$/g,"")
   const [available, enable] = useState<boolean>();
   useEffect(() => {
     const dialog = ref.current!;
@@ -120,7 +123,7 @@ export default function ContentIdeas({
               maxLength={180}
               onChange={(e) => {
                 const t = e.target.value;
-                setTopic(t);
+                setTopic(t);setAudience("");setGoal("");setRelated("");
                 setItems(starterIdeas(t).ideas);
                 pick(0);
                 mark(false);
@@ -179,6 +182,19 @@ export default function ContentIdeas({
               onChange={(e) => edit({ description: e.target.value })}
             />
           </label>
+          <details>
+           <summary>Customize the brief</summary>
+           <label>Audience<input maxLength={80} value={audience} onChange={e=>setAudience(e.target.value)}/></label>
+           <label>Content goal<input maxLength={80} value={goal} onChange={e=>setGoal(e.target.value)}/></label>
+           <label>Related phrases<input maxLength={150} value={related} onChange={e=>setRelated(e.target.value)}/></label>
+           <p>Suggested URL slug · {slug}</p>
+           <button disabled={!ready} onClick={()=>{
+            const link=document.createElement("a")
+            link.download=(slug.slice(0,70)||"content")+"-brief.md"
+            link.href=URL.createObjectURL(new Blob(["# "+current.title+"\n\n"+brief+"\n\n## SEO\n\nTarget keyword · "+topic+"\n\nSlug · "+slug+"\n\n## Editorial checklist\n\n- [ ] Check title and meta description\n- [ ] Organize H2 sections and H3 details\n- [ ] Verify examples, FAQs and internal links"],{type:"text/markdown;charset=utf-8"}))
+            link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1500)
+           }}>Export brief</button>
+          </details>
           {available ? (
             <div className="ideaMeta">
               <button
@@ -195,7 +211,7 @@ export default function ContentIdeas({
             </div>
           ) : available === false ? (
             <small>
-              AI suggestions are paused. You can edit and copy this brief.
+              AI suggestions are paused until free server access is verified. You can edit and copy this brief.
             </small>
           ) : null}
           <span role="status">{message}</span>
@@ -206,7 +222,7 @@ export default function ContentIdeas({
             onClick={async () => {
               try {
                 await navigator.clipboard.writeText(
-                  current.title + "\n\n" + current.description,
+                  current.title + "\n\n" + brief,
                 );
                 say("Brief copied.");
               } catch {
@@ -221,7 +237,7 @@ export default function ContentIdeas({
             className="nextIdea"
             disabled={!ready || current.title.length > 180}
             onClick={() =>
-              write(current.title.trim(), current.description.trim())
+              write(current.title.trim(), brief)
             }
           >
             Open in editor

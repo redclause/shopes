@@ -1,0 +1,98 @@
+.panel {
+  display: grid;
+  gap: 15px;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  overflow-wrap: anywhere;
+}
+.panel h2,
+.panel p,
+.entry p {
+  margin: 0;
+}
+.panel small,
+.hint {
+  color: #486279;
+  line-height: 1.55;
+  font-size: 13px;
+}
+.panel button svg {
+  display: inline-block;
+  vertical-align: middle;
+}
+.collect {
+  display: grid;
+  grid-template-columns: minmax(155px, 1fr) minmax(200px, 3fr) auto;
+  align-items: end;
+  gap: 12px;
+}
+.panel label {
+  display: grid;
+  gap: 6px;
+  font-weight: 600;
+  min-width: 0;
+}
+.panel :is(select, input, textarea) {
+  min-width: 0;
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+  font-weight: 400;
+}
+.panel textarea {
+  padding: 10px;
+  resize: vertical;
+  line-height: 1.5;
+  border: 1px solid #bdccda;
+  border-radius: 5px;
+  color: #142e46;
+  background: white;
+}
+.entry {
+  border-top: 1px solid #dbe4ee;
+  display: grid;
+  gap: 8px;
+  padding-top: 14px;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+.entry strong {
+  font-size: 15px;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.tag {
+  display: inline-block;
+  padding: 3px 8px;
+  background: #e6f4fc;
+  color: #085599;
+  border-radius: 4px;
+  font-weight: 600;
+  font-size: 12px;
+}
+.note {
+  padding: 9px 12px;
+  background: #eff7ff;
+  border-left: 3px solid #146bc2;
+  color: #183d5a;
+}
+.duo {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.panel summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: #125fa8;
+  padding: 6px 0;
+}
+@media (max-width: 860px) {
+  .collect,
+  .duo {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .panel button {
+    min-height: 38px;
+  }
+}

@@ -2,6 +2,9 @@
 import { useState, useEffect, type ReactNode } from "react";
 import { SiteHeader, SiteFooter } from "../../components/SiteChrome";
 import { Connections } from "../../components/Connections";
+import dynamic from "next/dynamic";
+const MonitorPanel=dynamic(()=>import("../../components/MonitorPanel"),{loading:()=> <p role="status">Loading monitors…</p>})
+const ResearchTools=dynamic(()=>import("../../components/ResearchTools"),{loading:()=> <p role="status">Loading research…</p>})
 import Usage from "../../components/Usage";
 import History from "../../components/History";
 import { useScope } from "../../components/Scope";
@@ -23,7 +26,7 @@ export default function Workspace({
 }) {
   const { state } = useScope();
   const titles: Record<string, string> = {
-    overview: "Dashboard",
+    overview: "Dashboard",monitors:"Daily monitoring",research:"Competitor research",
     projects: "Projects",
     meta: "Meta catalog",
     search: "Organic Search",
@@ -56,12 +59,14 @@ export default function Workspace({
       <SiteHeader active="/dashboard" menu={menu} keywords={keywords} />
       <main className="work">
         <div className="workHeading" key={view}><div>{view!=="overview"&&<nav aria-label="Breadcrumb"><a href="#overview">Dashboard</a> / {state.project?.name||"Workspace"}</nav>}<h1>{titles[view]}</h1></div><div><a href={view==="actions"?"#overview":"#actions"}>{view==="actions"?"Overview":"Action Center"}</a><a href={view==="history"?"#projects":"#history"}>{view==="history"?"Projects":"Reports"}</a></div></div>
+        {view==="monitors"&&<MonitorPanel/>}
+        {view==="research"&&<ResearchTools key={state.project?.id}/>}
         {["overview", "explorer", "rank", "history","actions"].includes(view) && (
           <History key={state.project?.id || "none"} view={view} />
         )}
         {view === "explorer" && (
           <div className="line">
-            <a href="/product-intelligence#compare">Competitor Analysis →</a>
+            <a href="#research">Compare domains →</a><a href="#monitors">Monitor a page →</a><a href="/product-intelligence#compare">Competitor Analysis →</a>
             <a href="/backlink-maker">Referring pages →</a>
             <a href="/dashboard#projects">Technical issues →</a>
           </div>

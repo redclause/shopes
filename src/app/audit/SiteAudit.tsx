@@ -1,4 +1,5 @@
 "use client";
+import {internalIdeas} from "../../lib/opportunities";
 import InfoTip from "../../components/InfoTip";
 import {
   type Finding,
@@ -101,6 +102,7 @@ export default function SiteAudit({
   edit: (url: string) => void;
 }) {
   const [resolved,mark]=useState(new Set<string>())
+  const graph=useRef(new Map<string,Set<string>>())
   const findings = useRef(new Map<string, Finding[]>());
   const [detail, inspect] = useState<{ url: string; status: string }>();
   const [issue, focus] = useState("");
@@ -116,7 +118,7 @@ export default function SiteAudit({
     const controller = new AbortController();
     task.current = controller;
     const signal = controller.signal;
-    findings.current.clear();mark(new Set());
+    graph.current.clear();findings.current.clear();mark(new Set());
     inspect(undefined);
     focus("");
     set([]);
@@ -175,6 +177,7 @@ export default function SiteAudit({
             "crawl",
             signal,
           );
+          graph.current.set(row.url,new Set(links));
           findings.current.set(row.url, problems || []);
           results.push({ ...row, from: from === "sitemap" ? "" : from });
           for (const next of links) {
@@ -255,6 +258,7 @@ export default function SiteAudit({
         name: item.title,
         count: (counts.get(item.id)?.count || 0) + 1,
       });
+  const suggestions=useMemo(()=>busy?[]:internalIdeas(report,graph.current),[busy,report])
   const shown = groups[filter as keyof typeof groups].filter(
     (r) => !issue || byPage.get(r.url)?.some((f) => f.id === issue),
   );
@@ -334,6 +338,9 @@ export default function SiteAudit({
           {!busy && (
             <>
               <SaveReport property={start} items={report} kind="audit" />
+              {report.length>1&&<details><summary>Internal linking opportunities · {suggestions.length}</summary>
+              <p>Suggestions require at least two shared terms and no observed direct link. Pages with 150 extracted links are excluded as sources. Review the context before adding a link.</p>
+              {suggestions.length>0&&<DataTable name="internal-assistant" columns={["Link from","Link to","Candidate anchor","Shared words"]} rows={suggestions.map(x=>[x.source,x.target,x.anchor,x.shared.join(", ")])}/>}</details>}
               <Vitals key={start} url={start} />
             </>
           )}

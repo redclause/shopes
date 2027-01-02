@@ -46,6 +46,7 @@ export default function MetaCatalog() {
   const [revision, refresh] = useState(0);
   const [denied, setDenied] = useState(false);
 
+  const [catalogQuery,findCatalog]=useState("")
   const [order, sort] = useState(0);
   async function login() {
     await signIn("facebook", { redirectTo: "/dashboard#meta" });
@@ -57,7 +58,7 @@ export default function MetaCatalog() {
     const signal = controller.signal;
     setBusy(true);
     setNote("");
-    setCatalogs([]);
+    setCatalogs([]);findCatalog("");
     setBusiness("");
     setBusinesses([]);
     setCatalog("");
@@ -143,7 +144,7 @@ export default function MetaCatalog() {
         setDenied(false);
         setBusinesses([]);
         setBusiness("");
-        setCatalogs([]);
+        setCatalogs([]);findCatalog("");
         setCatalog("");
 
         return;
@@ -210,6 +211,8 @@ export default function MetaCatalog() {
         <MetaIcon color="#1267de" size={26} />
         <strong>Facebook &amp; Instagram</strong>
         {ready && <span className={s.badge}>Connected</span>}
+        {ready&&catalogs.length>0&&<small>{catalogs.length} available</small>}
+
         <div className={s.end}>
           {connected && denied && (
             <button disabled={busy} onClick={() => run("disconnect")}>
@@ -238,9 +241,9 @@ export default function MetaCatalog() {
               value={business}
               onChange={(e) => {
                 const id = e.target.value;
-                setBusiness(id);
+                setBusiness(id);findCatalog("");
                 setCatalog("");
-                setCatalogs([]);
+                setCatalogs([]);findCatalog("");
                 setItems(null);
                 setNote("");
                 if (id) void run("catalogs", id);
@@ -257,6 +260,7 @@ export default function MetaCatalog() {
           )}
           {catalogs.length > 0 ? (
             <>
+              {catalogs.length>4&&<input type="search" aria-label="Search available catalogs" placeholder="Search available catalogs" value={catalogQuery} onChange={e=>{findCatalog(e.target.value);setCatalog("");setItems(null)}}/>}
               <select
                 aria-label="Catalog"
                 className={s.picker}
@@ -272,7 +276,7 @@ export default function MetaCatalog() {
                 <option value="" disabled>
                   Choose catalog
                 </option>
-                {catalogs.map((c) => (
+                {catalogs.filter(c=>(c.name+" "+c.id).toLowerCase().includes(catalogQuery.trim().toLowerCase())).map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.name} · {c.id}
                   </option>

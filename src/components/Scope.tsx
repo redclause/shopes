@@ -159,7 +159,7 @@ const workspace = [
   ["#explorer", "Site Explorer"],
   ["#rank", "Rank Tracker"],
   ["#audits", "Scan a store"],
-  ["#meta", "Meta catalog"],
+  ["#meta", "Meta catalog"],["#monitors","Daily monitoring"],["#research","Competitor research"],
 ];
 const side: Record<string, string[][]> = {
   "/dashboard": workspace,
@@ -167,7 +167,7 @@ const side: Record<string, string[][]> = {
     ["#organic", "Organic keywords"],
     ["#discover", "Shopes Discover"],
     ["#library", "Keyword Library"],
-    ["#ideas", "Keyword groups"],
+    ["#ideas", "Keyword groups"],["/dashboard#research","Competitor research"],["/dashboard#monitors","Daily monitoring"],
     ["/dashboard#rank", "Rank Tracker"],
   ],
   "/audit": [

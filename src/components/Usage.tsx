@@ -11,6 +11,8 @@ function measure() {
   >();
   const names: Record<string, string> = {
     "/api/connections": "Connections & reports",
+    "/api/monitors":"Monitor settings",
+    "/api/backlink-maker/discover":"Link discovery",
     "/api/workspace": "Workspace",
     "/api/ads-plan": "Keyword research",
     "/api/meta": "Catalog",
