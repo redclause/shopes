@@ -90,3 +90,23 @@ test("exclude internal domains, credentials and inert HTML", () => {
 });
 test("quote CSV and neutralize formulas", () =>
   assert.equal(csvText([[" =cmd", 'A"B']]), '"\' =cmd","A""B"'));
+test("equal variant prices are usable without fabricating SKU or discount",()=>{
+ const offers=["S","M","L","XL"].map(name=>({price:"230.0",priceCurrency:"EUR",availability:"https://schema.org/InStock",itemOffered:{name,sku:""}}))
+ const p=read({offers})
+ assert.deepEqual([p.price,p.currency,p.sku,p.originalPrice,p.availability,p.offerCount],[230,"EUR",undefined,undefined,"InStock",4])
+ assert.equal(p.offers[1].name,"M")
+})
+test("different offers show ranges only for complete prices in a single currency",()=>{
+ const a={price:12,priceCurrency:"USD",availability:"InStock",sku:"S"}
+ const b={price:19,priceCurrency:"USD",availability:"OutOfStock",sku:"M"}
+ const p=read({offers:[a,b]})
+ assert.deepEqual(p.priceRange,{min:12,max:19})
+ assert.equal(p.availability,"Varies by offer")
+ assert.equal(p.sku,undefined)
+ assert.equal(gap(p,{price:17,currency:"USD"}),null)
+ for(const row of [null,{...b,priceCurrency:"EUR"},{...b,price:""}]){
+ const bad=read({offers:[a,row]})
+ assert.equal(bad.price,null)
+ assert.equal(bad.priceRange,undefined)
+ }
+})

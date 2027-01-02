@@ -1,4 +1,5 @@
 "use client";
+import {listingPrice} from "../../lib/product-page";
 import {listingSnapshot} from "../../lib/listing-snapshot";
 import {exportCSV} from "../../components/DataTable";
 import InfoTip from "../../components/InfoTip";
@@ -93,6 +94,7 @@ function normalizeRecord(value: Record<string, unknown>, index: number): Product
 }
 
 function formatPrice(product: ProductData): string {
+  if(product.priceRange)return listingPrice(product)!;
   if (typeof product.price !== "number" || !Number.isFinite(product.price)) return "Not detected";
   return (product.currency ? product.currency + " " : "") + product.price.toLocaleString(undefined, { maximumFractionDigits: 2 });
 }

@@ -3,7 +3,7 @@ import {terms} from "../lib/product-research";
 import {SaveObservation} from "./History";
 import {buildRecommendations} from "../lib/product-intelligence";
 import { scoreProduct, type ProductData } from "../lib/product-intelligence";
-import { csvText, gap } from "../lib/product-page";
+import { csvText, gap, listingPrice } from "../lib/product-page";
 import s from "./Analysis.module.css";
 export function download(name: string, rows: (string | number)[][]) {
   const a = document.createElement("a");
@@ -34,7 +34,7 @@ export function Comparison({
     [
       "Price",
       (p) =>
-        p.price ? [p.currency, p.price].filter(Boolean).join(" ") : undefined,
+        listingPrice(p),
     ],
     [
       "Price vs yours",
@@ -49,7 +49,7 @@ export function Comparison({
     ["Discount", p=>p.originalPrice&&p.price?Math.round((1-p.price/p.originalPrice)*1000)/10+"%":undefined],
     ["Page keywords", p=>terms(p).join(", ")||undefined],
     ["Terms missing from yours",p=>p===product?undefined:terms(p).filter(w=>!ownWords.has(w)).join(", ")||undefined],
-    ["Images",p=>p.imageCount],
+    ["Page images",p=>p.imageCount],
     ["Description",p=>p.description?.slice(0,240)],
     ["Availability", (p) => p.availability],
     ["Rating", (p) => p.rating],
@@ -64,7 +64,7 @@ export function Comparison({
     ["Description length", (p) => p.description?.length],
     ["Page score", (p) => scoreProduct(p).overall + " / 100"],
   ];
-  const rows = fields.map(([label, get]) => [
+  const rows = fields.filter(([,get])=>pages.some(p=>get(p)!=null&&get(p)!=="")).map(([label, get]) => [
     label,
     ...pages.map((p) => get(p) ?? "—"),
   ]);
@@ -113,8 +113,7 @@ export function Comparison({
         </a>
       </div>
       <p>
-        {new Date(checked).toLocaleString()} · Original HTML before edits. A
-        dash means unknown or not applicable. Keywords are extracted from page titles and descriptions. Discounts require an explicit previous price.
+        {new Date(checked).toLocaleString()} · Original HTML before edits. {pages.length>1?"A dash means unknown or not applicable. ":""} Keywords are extracted from page titles and descriptions. Discounts require an explicit previous price.
       </p>
       {failed.map((p, i) => (
         <p role="alert" key={i}>
@@ -136,7 +135,7 @@ export function Comparison({
               {pages.map((p, i) => (
                 <th key={i}>
                   <a target="_blank" rel="noreferrer" href={p.url}>
-                    {i ? "Competitor " + i : "Your listing"} ↗
+                    {i ? "Competitor " + i : pages.length>1?"Your listing":"Product page"} ↗
                   </a>
                   <div>{new URL(p.url!).hostname}</div>
                 </th>
@@ -155,6 +154,12 @@ export function Comparison({
           </tbody>
         </table>
       </div>
+      {pages.map((p,index)=>p.offers?.length?<details key={index} open={pages.length===1&&p.offers.length<=6}>
+        <summary>{pages.length>1?(index?"Competitor "+index:"Your listing")+" · ":""}Offers ({p.offerCount})</summary>
+        <div className={s.scroll}><table><thead><tr><th>Variant / offer</th><th>Price</th><th>Availability</th>{p.offers.some(o=>o.sku)&&<th>SKU</th>}</tr></thead>
+        <tbody>{p.offers.map((o,i)=><tr key={i}><th scope="row">{o.name}</th><td>{listingPrice(o)||"—"}</td><td>{o.availability?.replace(/([a-z])([A-Z])/g,"$1 $2")||"—"}</td>{p.offers!.some(x=>x.sku)&&<td>{o.sku||"—"}</td>}</tr>)}</tbody></table></div>
+        {p.offerCount!>p.offers.length&&<small>Showing the first {p.offers.length} offers.</small>}
+      </details>:null)}
       {rival.length > 0 && (
         <p>
           Price gaps use your price as the baseline. Currency must match.

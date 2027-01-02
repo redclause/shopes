@@ -9,6 +9,9 @@ export type ProductData = {
   description?: string;
   price?: number | null;
   originalPrice?: number;
+  priceRange?: { min: number; max: number };
+  offers?: { name: string; sku?: string; price?: number; currency?: string; availability?: string }[];
+  offerCount?: number;
   currency?: string;
   brand?: string;
   category?: string;
@@ -48,7 +51,7 @@ export function scoreProduct(product: ProductData): { overall: number; categorie
   const description = (product.description || "").trim();
   const images = Math.max(0, product.imageCount || 0);
   const altImages = Math.max(0, product.imagesWithAlt || 0);
-  const hasPrice = typeof product.price === "number" && Number.isFinite(product.price) && product.price > 0;
+  const hasPrice = !!product.priceRange || typeof product.price === "number" && Number.isFinite(product.price) && product.price > 0;
   const hasRating = typeof product.rating === "number" && Number.isFinite(product.rating) && product.rating >= 0 && product.rating <= 5;
   const hasReviews = typeof product.reviewCount === "number" && product.reviewCount >= 0;
   const titleScore = !title ? 0 : title.length >= 25 && title.length <= 70 ? 100 : title.length >= 15 && title.length <= 90 ? 72 : 42;
@@ -63,7 +66,7 @@ export function scoreProduct(product: ProductData): { overall: number; categorie
     { key: "reviews", label: "Review signals", score: hasRating ? clamp((product.rating! / 5) * 75 + (hasReviews && (product.reviewCount || 0) >= 10 ? 25 : hasReviews && (product.reviewCount || 0) > 0 ? 12 : 0)) : 25, weight: 10, detail: "Published rating and review volume; sentiment is not inferred without review text." },
   ];
   const overall = clamp(categories.reduce((total, category) => total + category.score * category.weight, 0) / 100);
-  const filled = [title, description, product.url, product.canonical, product.productSchema, product.imageCount !== undefined, product.price, product.availability, product.reviewCount, product.rating].filter((value) => value !== undefined && value !== null && value !== "").length;
+  const filled = [title, description, product.url, product.canonical, product.productSchema, product.imageCount !== undefined, product.priceRange || product.price, product.availability, product.reviewCount, product.rating].filter((value) => value !== undefined && value !== null && value !== "").length;
   const coverage = clamp((filled / 10) * 100);
   return { overall, categories, coverage };
 }
@@ -109,7 +112,7 @@ export function buildRecommendations(product: ProductData): ProductRecommendatio
       detail: "Write concise alt text for meaningful product images. Describe what is visible; do not stuff keywords.",
     });
   }
-  if (!(typeof product.price === "number" && product.price > 0)) {
+  if (!product.priceRange && !(typeof product.price === "number" && product.price > 0)) {
     recommendations.push({
       id: "price", priority: "Critical", category: "Conversion",
       title: "Make the current price clear",
