@@ -82,7 +82,7 @@ export function Drawer({
   return (
     <dialog
       ref={ref}
-      className="inspector"
+      className="inspector" aria-label={title}
       onCancel={(e) => {
         e.preventDefault();
         close();
@@ -116,9 +116,10 @@ export default function DataTable({
   rows,
   bulk,
   selectionState,
-  rowAction,toolbar,
+  rowAction,toolbar,unavailable=[],
   name,
 }: {
+  unavailable?: number[];
   rowAction?:(keyword:string)=>ReactNode;
   toolbar?:(keys:string[])=>ReactNode;
   columns: string[];
@@ -148,6 +149,10 @@ export default function DataTable({
       if (v) apply(JSON.parse(v));
     } catch {}
   }, [key]);
+  useEffect(()=>{
+    if(unavailable.includes(column)){index(-1);search("")}
+    if(unavailable.includes(order))apply(v=>({...v,order:-1}))
+  },[column,order,unavailable])
   const data = useMemo(
     () =>
       rows.map((row, id) => {
@@ -166,19 +171,19 @@ export default function DataTable({
   }, [fingerprint, term, column, op]);
   const filtered = useMemo(() => {
     const q = term.toLowerCase().trim();
-    const num = (v: string) => Number(v.replace(/[,%]/g, ""));
+    const num = (v: string) => v.trim()?Number(v.replace(/[,%]/g, "")):NaN;
     const result = data.filter(
       (r) =>
-        !q ||
+        !q || (op==="excludes"?!(column<0?r.text:[r.text[column]||""]).some(v=>v.toLowerCase().includes(q)):
         (column < 0 ? r.text : [r.text[column] || ""]).some((v) =>
-          op === "contains"
+          op === "starts with"?v.toLowerCase().startsWith(q):op === "contains"
             ? v.toLowerCase().includes(q)
             : op === "equals"
               ? v.toLowerCase() === q
               : op === ">"
                 ? num(v) > num(q)
                 : num(v) < num(q),
-        ),
+        )),
     );
     if (order >= 0)
       result.sort((a, b) => {
@@ -198,7 +203,7 @@ export default function DataTable({
   }, [data, term, column, op, order, dir]);
   const start = page * limit < filtered.length ? page * limit : 0,
     shown = filtered.slice(start, start + limit);
-  const ids = columns.map((_, i) => i).filter((i) => !hidden.includes(i));
+  const ids = columns.map((_, i) => i).filter((i) => !hidden.includes(i)&&!unavailable.includes(i));
   const checked = selectionState
     ? new Set(
         data
@@ -229,6 +234,8 @@ export default function DataTable({
     <div className="matrix">
       {toolbar?.((selection.length?selection:shown).map(r=>r.text[0]))}
       <div className="line">
+        {(term||column!==-1||op!=="contains")&&<button type="button" onClick={()=>{search("");index(-1);operator("contains")}}>Reset filters</button>}
+        {term&&<small role="status">{filtered.length} of {data.length} rows</small>}
         <label className="find">
           <Search size={14} />
           <input
@@ -245,7 +252,7 @@ export default function DataTable({
           onChange={(e) => index(+e.target.value)}
         >
           <option value={-1}>All columns</option>
-          {columns.map((x, i) => (
+          {columns.map((x, i) => unavailable.includes(i)?null:(
             <option key={i} value={i}>
               {x}
             </option>
@@ -256,7 +263,7 @@ export default function DataTable({
           value={op}
           onChange={(e) => operator(e.target.value)}
         >
-          {["contains", "equals", ">", "<"].map((x) => (
+          {["contains", "equals", "starts with", "excludes", ">", "<"].map((x) => (
             <option key={x}>{x}</option>
           ))}
         </select>
@@ -266,7 +273,7 @@ export default function DataTable({
             <Columns3 size={14} /> Columns
           </summary>
           <div>
-            {columns.map((c, i) => (
+            {columns.map((c, i) => unavailable.includes(i)?null:(
               <label key={i}>
                 <input
                   disabled={!i}

@@ -124,7 +124,7 @@ export function Writer({
   seed,
 }: {
   rows: SearchRow[];
-  seed?: { keyword: string };
+  seed?: { keyword: string; notes?:string };
 }) {
   const [topic, type] = useState(""),
     [facts, edit] = useState(""),
@@ -136,7 +136,7 @@ export function Writer({
     if (seed) {
       wait(false);
       type(seed.keyword);
-      edit("");
+      edit(seed.notes||"");if(seed.notes)choose("Content brief");
       show("");
       say("");
     }

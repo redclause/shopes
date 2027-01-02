@@ -3,7 +3,7 @@ import { call as metaRequest } from "./MetaCatalog";
 import { BrandRadar, Writer } from "./Intelligence";
 import {KeywordNav} from "./KeywordTable";
 import InfoTip from "./InfoTip";
-import { ConnectionNotice, SearchGrant, useConnections } from "./Connections";
+import { ConnectionNotice, DiscoverGrant, SearchGrant, useConnections } from "./Connections";
 import Grid from "./DataTable";
 import { Performance, type Source } from "./Organic";
 import { useScope } from "./Scope";
@@ -347,7 +347,7 @@ export function QueryReport({ dashboard = false }: { dashboard?: boolean }) {
   useEffect(() => {
     if (panel === "discover") remember(true);
   }, [panel]);
-  const [draft,write]=useState<{keyword:string}>();
+  const [draft,write]=useState<{keyword:string,notes?:string}>();
   function choose(tab: string) {
     if (tab === "brand" || tab === "ai") {
       location.hash = tab;
@@ -380,7 +380,7 @@ export function QueryReport({ dashboard = false }: { dashboard?: boolean }) {
         ))}
       </div>
       <ListCache>
-      <KeywordNav.Provider value={{connected:!!status?.ads,write:keyword=>{write({keyword});choose("ai");window.scrollTo(0,0)},research:keyword=>{explore([keyword]);choose("discover");window.scrollTo(0,0)}}}>
+      <KeywordNav.Provider value={{connected:!!status?.ads,checking:!status&&!connectionError,error:connectionError,write:(keyword,notes)=>{write({keyword,notes});choose("ai");window.scrollTo(0,0)},research:keyword=>{explore([keyword]);choose("discover");window.scrollTo(0,0)}}}>
         {panel === "library" && (
           <KeywordLibrary
             key={project?.id}
@@ -396,7 +396,7 @@ export function QueryReport({ dashboard = false }: { dashboard?: boolean }) {
               <AdsPlanner research={research} />
             ) : (
               <div className="paper">
-                <a href="/dashboard#integrations">Set up Shopes Discover →</a>
+                {status?<DiscoverGrant/>:connectionError?<ConnectionNotice error={connectionError}/>:<span>Checking access…</span>}
               </div>
             ))}
         </div>
