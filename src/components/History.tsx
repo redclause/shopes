@@ -1,4 +1,5 @@
 "use client";
+import {referringDomains} from "../lib/research-insights";
 import { useEffect, useState } from "react";
 import { useScope } from "./Scope";
 import { api } from "./AccountProjects";
@@ -91,6 +92,7 @@ export function SaveObservation({
 export default function History({ view }: { view: string }) {
   const { state } = useScope(),
     { project, domain, days, country, start, end } = state;
+  const [urgent,onlyUrgent]=useState(false)
   const [records, set] = useState<Report>(),
     [error, warn] = useState(""),
     [tab, choose] = useState(0),
@@ -251,9 +253,14 @@ export default function History({ view }: { view: string }) {
     <button onClick={() => forget(id)}>Remove</button>
   );
   const tasks=actions(now,past,product.map(x=>x.data),audit.map(x=>x.health).filter((v):v is number=>typeof v==="number").reverse(),rows.filter(r=>r[4]==="Missing").length)
+  const domains=referringDomains(links.map(x=>x.data.pages))
+  const alerts=tasks.filter(t=>t.priority==="High")
+  const shown=urgent&&alerts.length?alerts:tasks
   const dashboard=<section className="paper actions">
     <div className="line"><h2>Priority actions</h2><small>{tasks.length} findings</small><span className="push"/>{view!=="actions"&&<a href="#actions">View all →</a>}</div>
-    {tasks.length?<DataTable name="actions" columns={["Focus","Priority","Signal","Evidence","Next step"]} rows={tasks.slice(0,view==="actions"?tasks.length:4).map(t=>[t.subject,<span key="p" className={t.priority==="High"?"loss":""}>{t.priority}</span>,t.area,t.evidence,<a key="a" href={t.href} rel="noreferrer">{t.next} ↗</a>])}/>:<p>{!now.length&&!events.length&&!audit.length?"Save a report to see changes and opportunities.":"No actionable changes in the available observations."} <a href="#search">Review search activity →</a></p>}
+    {alerts.length>0&&<div className="line"><button aria-pressed={urgent} onClick={()=>onlyUrgent(x=>!x)}>{urgent?"Show all findings":"High priority alerts · "+alerts.length}</button><small>Based on saved reports in the selected period</small></div>}
+    {tasks.length?<DataTable name="actions" columns={["Focus","Priority","Signal","Evidence","Next step"]} rows={shown.slice(0,view==="actions"?tasks.length:4).map(t=>[t.subject,<span key="p" className={t.priority==="High"?"loss":""}>{t.priority}</span>,t.area,t.evidence,<a key="a" href={t.href} rel="noreferrer">{t.next} ↗</a>])}/>:<p>{!now.length&&!events.length&&!audit.length?"Save a report to see changes and opportunities.":"No actionable changes in the available observations."} <a href="#search">Review search activity →</a></p>}
+    {domains.length>0&&<details><summary>Referring domains · {domains.length}</summary><p>Latest saved check per source page in this period. Only pages with a recorded link are included.</p><DataTable name="referring-hosts" columns={["Domain","Linking pages","Example page"]} rows={domains.map(d=>[d.domain,d.count,d.example])}/></details>}
     <details><summary>How priorities are assigned</summary><p>High priority includes fewer clicks in comparable saved periods, missing links, declining health and stock risks. Search impressions belong to the site. A stock match requires at least two significant query terms in a saved product title. Confirm the ranking URL before taking action.</p></details>
     </section>
   if(view==="actions")return dashboard

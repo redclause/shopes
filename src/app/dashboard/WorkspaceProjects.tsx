@@ -1,7 +1,10 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
-import { Download, Globe2, Plus, ScanSearch, Trash2 } from "lucide-react";
+import { useEffect, useState } from "react";
+import { api } from "../../components/AccountProjects";
+import { useScope } from "../../components/Scope";
+import { projectUrl } from "../../lib/workspace";
+import { Download, Trash2 } from "lucide-react";
 import styles from "./WorkspaceProjects.module.css";
 
 type Project = {
@@ -45,67 +48,39 @@ export default function WorkspaceProjects() {
   const [projects, setProjects] = useState<Project[]>([]);
   const [audits, setAudits] = useState<SavedAudit[]>([]);
   const [keywordSets, setKeywordSets] = useState<SavedKeywordSet[]>([]);
-  const [adding, toggle] = useState(false);
-  const [name, setName] = useState("");
-  const [url, setUrl] = useState("");
-  const [market, setMarket] = useState("US");
-  const [language, setLanguage] = useState("English");
+  const {state}=useScope()
+  const [pending,wait]=useState("")
   const [message, setMessage] = useState("");
 
   useEffect(() => {
-    setProjects(safeRead<Project>(PROJECTS_KEY));
+    setProjects(safeRead<Project>(PROJECTS_KEY).filter(p=>{
+      try {return !!p && [p.name,p.market,p.language,p.url,p.id].every(x=>typeof x==="string"&&!!x.trim())&&!!projectUrl(p.url)}
+      catch{return false}
+    }));
     setAudits(safeRead<SavedAudit>(AUDITS_KEY));
     setKeywordSets(safeRead<SavedKeywordSet>("shopes:keyword-sets:v1"));
   }, []);
 
-  function persist(next: Project[]) {
-    setProjects(next);
+  async function transfer(p:Project) {
+    if(pending || state.projectError || !state.ready)return
+    wait(p.id)
+    setMessage("")
     try {
-      window.localStorage.setItem(PROJECTS_KEY, JSON.stringify(next));
-      setMessage("Saved in this browser.");
-    } catch {
-      setMessage(
-        "Browser storage is unavailable or full. Changes may not persist.",
-      );
-    }
+      await api({action:"create",name:p.name,url:projectUrl(p.url),market:p.market,language:p.language})
+      setMessage(p.name+" saved to your account. The original copy is still on this device.")
+      window.dispatchEvent(new Event("projects:update"))
+    } catch(e){setMessage(e instanceof Error?e.message:"Could not save to account.")}
+    finally{wait("")}
   }
-
-  function addProject(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const cleanName = name.trim();
-    let parsed: URL;
-    try {
-      parsed = new URL(
-        url.trim().includes("://") ? url.trim() : "https://" + url.trim(),
-      );
-      if (
-        !["http:", "https:"].includes(parsed.protocol) ||
-        !parsed.hostname.includes(".")
-      )
-        throw new Error();
-    } catch {
-      setMessage(
-        "Enter a valid public website URL, such as https://example.com.",
-      );
-      return;
-    }
-    if (!cleanName) return;
-    const project: Project = {
-      id: crypto.randomUUID(),
-      name: cleanName.slice(0, 80),
-      url: parsed.origin,
-      market,
-      language,
-      createdAt: new Date().toISOString(),
-    };
-    persist([project, ...projects].slice(0, 100));
-    setName("");
-    setUrl("");
-    toggle(false);
-  }
-
-  function removeProject(id: string) {
-    persist(projects.filter((project) => project.id !== id));
+  function removeProject(id:string){
+    if(!confirm("Remove only the original browser copy? Your account project will stay intact."))return
+    try{
+      const source=JSON.parse(localStorage.getItem(PROJECTS_KEY)||"[]")
+      if(!Array.isArray(source))throw Error()
+      localStorage.setItem(PROJECTS_KEY,JSON.stringify(source.filter(p=>p?.id!==id)))
+      setProjects(items=>items.filter(p=>p.id!==id))
+      setMessage("Browser copy removed.")
+    }catch{setMessage("Cannot update browser storage.")}
   }
 
   function downloadAudit(audit: SavedAudit) {
@@ -130,187 +105,22 @@ export default function WorkspaceProjects() {
     URL.revokeObjectURL(blobUrl);
   }
 
+  if(!projects.length&&!audits.length&&!keywordSets.length)return null
   return (
-    <div className={styles.workspace}>
-      <div className={styles.panel}>
-        <div className={styles.panelHead}>
-          <h3>
-            Projects <span>{projects.length}</span>
-          </h3>
-          <button
-            aria-expanded={adding}
-            onClick={() => {
-              toggle(!adding);
-              setMessage("");
-            }}
-          >
-            {adding ? (
-              "Cancel"
-            ) : (
-              <>
-                <Plus size={14} />
-                New project
-              </>
-            )}
-          </button>
-        </div>
-        {adding && (
-          <form className={styles.form} onSubmit={addProject}>
-            <label>
-              Project name
-              <input
-                value={name}
-                onChange={(event) => setName(event.target.value)}
-                maxLength={80}
-                placeholder="My online store"
-                required
-              />
-            </label>
-            <label>
-              Website URL
-              <input
-                value={url}
-                onChange={(event) => setUrl(event.target.value)}
-                maxLength={2048}
-                inputMode="url"
-                placeholder="https://example.com"
-                required
-              />
-            </label>
-            <div className={styles.selects}>
-              <label>
-                Target market
-                <select
-                  value={market}
-                  onChange={(event) => setMarket(event.target.value)}
-                >
-                  <option value="US">United States</option>
-                  <option value="GB">United Kingdom</option>
-                  <option value="CA">Canada</option>
-                  <option value="AU">Australia</option>
-                  <option value="GE">Georgia</option>
-                  <option value="GLOBAL">Global</option>
-                </select>
-              </label>
-              <label>
-                Research language
-                <select
-                  value={language}
-                  onChange={(event) => setLanguage(event.target.value)}
-                >
-                  {[
-                    "English",
-                    "Spanish",
-                    "French",
-                    "German",
-                    "Portuguese",
-                    "Italian",
-                    "Dutch",
-                    "Russian",
-                    "Ukrainian",
-                    "Turkish",
-                    "Arabic",
-                    "Hindi",
-                    "Chinese",
-                    "Japanese",
-                    "Korean",
-                    "Indonesian",
-                    "Vietnamese",
-                    "Polish",
-                    "Swedish",
-                    "Georgian",
-                  ].map((item) => (
-                    <option key={item}>{item}</option>
-                  ))}
-                </select>
-              </label>
-            </div>
-            <button type="submit" disabled={projects.length >= 100}>
-              <Plus size={16} /> Add project
-            </button>
-          </form>
-        )}
-        {message && (
-          <p className={styles.message} role="status">
-            {message}
-          </p>
-        )}
-        <div className={styles.scroll}>
-          <table>
-            <thead>
-              <tr>
-                <th>Website</th>
-                <th>Market</th>
-                <th>Language</th>
-                <th>Last saved audit</th>
-                <th>Errors</th>
-                <th>Warnings</th>
-                <th>Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {projects.map((project) => {
-                const audit = audits.find((a) => {
-                  try {
-                    return new URL(a.url || "").origin === project.url;
-                  } catch {
-                    return false;
-                  }
-                });
-                const date = audit?.checkedAt || audit?.savedAt;
-                return (
-                  <tr key={project.id}>
-                    <td>
-                      <strong>{project.name}</strong>
-                      <a href={project.url} target="_blank" rel="noreferrer">
-                        {project.url}
-                      </a>
-                    </td>
-                    <td>{project.market}</td>
-                    <td>{project.language}</td>
-                    <td>{date ? new Date(date).toLocaleDateString() : "—"}</td>
-                    <td>{audit?.summary?.errors ?? "—"}</td>
-                    <td>{audit?.summary?.warnings ?? "—"}</td>
-                    <td>
-                      <div className={styles.actions}>
-                        <button
-                          type="button"
-                          className={styles.iconButton}
-                          aria-label={"Scan " + project.name}
-                          title="Scan store"
-                          onClick={() =>
-                            window.dispatchEvent(
-                              new CustomEvent("shopes:scan-project", {
-                                detail: project.url,
-                              }),
-                            )
-                          }
-                        >
-                          <ScanSearch size={16} />
-                        </button>
-                        <button
-                          className={styles.iconButton}
-                          type="button"
-                          onClick={() => removeProject(project.id)}
-                          aria-label={"Delete " + project.name}
-                          title="Delete project"
-                        >
-                          <Trash2 size={16} />
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-        {!projects.length && (
-          <div className={styles.empty}>
-            <Globe2 size={17} /> No projects yet
+    <details className={styles.workspace}>
+      <summary>Import previous projects ({projects.length}) &amp; export local reports</summary>
+      {projects.length>0&&<div className={styles.panel}>
+        <p>Save your own projects to the signed-in account. Local audit and keyword exports stay on this device.</p>
+        {projects.map(p=>{
+          const saved=state.projects.some(item=>item.origin===projectUrl(p.url))
+          return <div className={styles.panelHead} key={p.id}>
+            <div><strong>{p.name}</strong> · {projectUrl(p.url)} · {p.market} · {p.language}</div>
+            {saved?<span>Domain already in account</span>:<button disabled={!!pending||!state.ready||!!state.projectError} onClick={()=>transfer(p)}>{pending===p.id?"Saving…":"Save to account"}</button>}
+            <button disabled={!!pending} aria-label={"Remove browser copy of "+p.name} onClick={()=>removeProject(p.id)}><Trash2 size={14}/></button>
           </div>
-        )}
-      </div>
+        })}
+      </div>}
+      <p role="status">{message}</p>
       <div className={styles.saved}>
         <div className={styles.panel}>
           <div className={styles.panelHead}>
@@ -385,9 +195,6 @@ export default function WorkspaceProjects() {
           )}
         </div>
       </div>
-      <p className={styles.storageNote}>
-        Projects and saved reports are stored in this browser only.
-      </p>
-    </div>
+    </details>
   );
 }

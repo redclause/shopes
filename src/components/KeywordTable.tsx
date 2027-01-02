@@ -29,7 +29,36 @@ import { keywordKey, type Plan } from "../lib/ads-planner";
 import { classifyIntent } from "../app/keyword-research/engine";
 import ContentIdeas from "./ContentIdeas";
 import { DiscoverGrant, ConnectionNotice } from "./Connections";
+import {publicBatch} from "../lib/research-insights";
 import InfoTip from "./InfoTip";
+
+function AutoVolume({keys,paused,run}:{keys:string[];paused:boolean;run:(keys:string[])=>void}){
+  const ref=useRef<HTMLLabelElement>(null)
+  const [enabled,toggle]=useState(false)
+  const signature=JSON.stringify(keys)
+  const last=useRef("")
+  useEffect(()=>{
+    const element=ref.current
+    if(!element||!enabled||paused||signature==="[]"||last.current===signature)return
+    let timer:number|undefined
+    function schedule(){
+      window.clearTimeout(timer)
+      if(document.hidden||!element?.getClientRects().length)return
+      timer=window.setTimeout(()=>{
+        if(!document.hidden&&element.getClientRects().length&&last.current!==signature){
+          last.current=signature
+          run(JSON.parse(signature))
+        }
+      },850)
+    }
+    const observer=new ResizeObserver(schedule)
+    observer.observe(element)
+    document.addEventListener("visibilitychange",schedule)
+    schedule()
+    return ()=>{observer.disconnect();window.clearTimeout(timer);document.removeEventListener("visibilitychange",schedule)}
+  },[signature,enabled,paused,run])
+  return <label ref={ref} style={{display:"inline-flex",gap:6,alignItems:"center"}}><input type="checkbox" checked={enabled} onChange={e=>{last.current="";toggle(e.target.checked)}}/> Auto-load volume for public phrases</label>
+}
 
 type Entry = Plan["rows"][number] & { currency: string };
 type Account = { customer: string; manager: string; name: string };
@@ -169,10 +198,11 @@ function KeywordView({
   const [basket,collect]=useState<string[]>([]),[compare,review]=useState(false)
   const [segment, filter] = useState("All");
   const [stored, save] = useState(new Map<string, Entry>());
+  const revision=useRef(0)
   useEffect(() => {
     function invalidate(e: Event) {
       if ((e as CustomEvent).detail === "ads") {
-        save(new Map());
+        revision.current++;save(new Map());
         list([]);
         pick("");
         say("");
@@ -246,14 +276,8 @@ function KeywordView({
     const missing = [...new Set(keys.map(keywordKey))].filter(
       (k) => !metrics.has(k),
     );
-    const keywords = missing
-      .filter(
-        (k) =>
-          k.length <= 80 &&
-          k.split(" ").length <= 10 &&
-          !/[@<>]|https?:|site:|\d{8}/i.test(k),
-      )
-      .slice(0, 100);
+    const version=revision.current
+    const keywords = publicBatch(missing,metrics)
     if (!keywords.length)
       return say(
         missing.length
@@ -266,6 +290,7 @@ function KeywordView({
       const choices: Account[] = accounts.length
         ? accounts
         : (await request({ action: "accounts" })).accounts || [];
+      if(version!==revision.current)return
       list(choices);
       if (!choices.length)
         throw Error("No eligible research account. Check Integrations.");
@@ -284,6 +309,7 @@ function KeywordView({
         market: country,
         keywords,
       });
+      if(version!==revision.current)return
       save((old) => {
         const next = new Map(old);
         for (const row of result.rows)
@@ -303,15 +329,16 @@ function KeywordView({
             : ""),
       );
     } catch (e) {
-      say(e instanceof Error ? e.message : "Unable to load volume.");
+      if(version===revision.current)say(e instanceof Error ? e.message : "Unable to load volume.");
     } finally {
       wait(false);
     }
   }
-  const toolbar = (keys: string[]) => (
+  const toolbar = (keys: string[],auto=false) => (
     <div className="line kwTools">
       {nav.connected ? (
         <>
+          {auto && <AutoVolume keys={keys.slice(0,100)} paused={busy||accounts.length>1&&!account} run={batch=>{if(publicBatch(batch,metrics).length)void enrich(batch)}}/>}
           {accounts.length > 1 && (
             <select
               value={account}
@@ -351,7 +378,7 @@ function KeywordView({
         {countries[country as keyof typeof countries]} · Monthly searches
       </span>
       <InfoTip title="Keyword metrics">
-        Submit up to 100 public keywords from selected rows or this page. Close
+        Auto-load sends up to 100 public phrases when the selection or page changes. Only enable it for public queries. Submit up to 100 public keywords from selected rows or this page. Close
         variants can share volume. CPC is cost per click in the account
         currency. PD is the paid competition index, 0–100. Organic difficulty
         requires independent ranking data. Intent is estimated from wording.
@@ -359,7 +386,7 @@ function KeywordView({
       {nav.connected && (
         <small>
           {Math.min(keys.length, 100)} public{" "}
-          {keys.length === 1 ? "phrase" : "phrases"} · on request
+          {keys.length === 1 ? "phrase" : "phrases"}
         </small>
       )}
     </div>
@@ -492,7 +519,7 @@ function KeywordView({
         columns={headers}
         rows={expanded}
         rowAction={action}
-        toolbar={plan ? undefined : toolbar}
+        toolbar={plan ? undefined : keys=>toolbar(keys,true)}
       />
       {menu &&
         createPortal(
