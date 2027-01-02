@@ -10,6 +10,7 @@ import {
 } from "../lib/workspace";
 import {useScope} from "./Scope";
 import {FolderOpen,ScanSearch,Clock3,Trash2,ChartNoAxesCombined,ClipboardList} from "lucide-react";
+import {exportCSV} from "./DataTable";
 import s from "./AccountProjects.module.css";
 export async function api<T>(body?: unknown, query = ""): Promise<T> {
   const res = await fetch("/api/workspace" + query, {
@@ -466,6 +467,7 @@ export default function AccountProjects() {
             <option value="queries">Most saved queries</option>
           </select>
           <span aria-live="polite">{visible.length} of {projects.length}</span>
+          <button disabled={!visible.length} onClick={()=>exportCSV("portfolio",[["Project","Website","Markets","Languages","Last audit","Checks passed (%)","Saved queries"],...visible.map(p=>[p.name,p.origin,p.market,p.language,p.audited?new Date(p.audited).toISOString():"",p.score??"",p.keywords??""])])}>Export portfolio</button>
           {(query || filter!=="all")&&<button onClick={()=>{search("");setFilter("all")}}>Clear filters</button>}
         </div>
         {!visible.length && <p>No matching projects. Try another search or clear filters.</p>}
@@ -484,7 +486,7 @@ export default function AccountProjects() {
             <a href={"/audit?url="+encodeURIComponent(p.origin)+"&mode=site"} onClick={()=>choose(p.id)}><ScanSearch size={15}/>{p.audited?"Run audit":"Start audit"}</a>
             <a href="#search" onClick={()=>choose(p.id)}>Organic Search</a>
             <a href="#rank" onClick={()=>choose(p.id)}>Rank Tracker</a>
-            <a href="#actions" onClick={()=>choose(p.id)}>Action Center</a>
+            <a href="#monitors" onClick={()=>choose(p.id)}>Monitors</a><a href="#history" onClick={()=>choose(p.id)}>Client report</a><a href="#actions" onClick={()=>choose(p.id)}>Action Center</a>
             <button aria-expanded={opened===p.id} onClick={()=>open(opened===p.id?"":p.id)}><Clock3 size={14}/> {opened===p.id?"Hide history":"History"}</button>
             <button aria-label={"Delete project "+p.name} title="Delete project" disabled={busy} onClick={()=>{if(confirm("Delete "+p.name+" and all saved reports?"))void change({action:"deleteProject",project:p.id})}}><Trash2 size={15}/></button>
           </div>

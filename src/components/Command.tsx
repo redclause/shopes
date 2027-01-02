@@ -12,7 +12,7 @@ import {
 } from "lucide-react";
 import { tools, useScope } from "./Scope";
 const pages = [
-  ...tools,
+  ...tools,["/dashboard#monitors","Daily monitoring"],["/dashboard#research","Competitor research"],
   ["/dashboard#search", "Organic Search"],
   ["/dashboard#projects", "Projects"],
   ["/dashboard#history", "Reports"],

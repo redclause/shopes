@@ -7,7 +7,7 @@ import { type QueryRow, type Snapshot, type AuditRow } from "../lib/workspace";
 import { range, changes, type Metric, type Point } from "../lib/trends";
 import Chart, { Tile, fmt } from "./Chart";
 import {actions,comparable} from "../lib/actions";
-import DataTable from "./DataTable";
+import DataTable,{exportCSV} from "./DataTable";
 type Page = { source: string; url: string; anchor: string; rel: string };
 type RecordData = {
   id: string;
@@ -267,7 +267,7 @@ export default function History({ view }: { view: string }) {
   if (view === "rank")
     return (
       <section className="paper">
-        <h2>Saved keyword lists</h2>
+        <div className="line"><h2>Saved keyword lists</h2><a href="#monitors">Track daily positions →</a></div>
         <p>
           Save selected queries from organic search. Movement compares saved
           reports for the same property and country, up to 100 queries per
@@ -335,8 +335,16 @@ export default function History({ view }: { view: string }) {
           </div>
         ))}
       </div>
+      {view==="overview"&&<div className="paper line"><a href="#monitors">Daily monitoring →</a><a href="#research">Competitor research →</a><a href="#history">Client report →</a></div>}
       {view==="overview"&&dashboard}
-      {view==="history"&&<section className="paper"><h2>Recent activity</h2>
+      {view==="history"&&<section className="paper"><div className="line"><h2>Client report</h2>
+       <button disabled={!events.length&&!records.history.some(keep)} onClick={()=>exportCSV("project-report",[
+         ["Project","Site","Saved from","Saved through","Country filter for search"],[project.name,project.origin,date(first),date(last-1),country||"All"],[],
+         ["Metric","Last observation","Previous observation"],...metrics.map((m,i)=>[m.label,String(series[i].at(-1)?.[m.key]??""),String(series[i].at(-2)?.[m.key]??"")]),[],
+         ["Priority","Issue","Page or query","Evidence","Recommendation"],...tasks.map(x=>[x.priority,x.area,x.subject,x.evidence,x.next]),[],
+         ["Search property","Report period","Query","Clicks","Impressions","Position"],...now.map(q=>[a.data.property,a.data.period,q.query,q.clicks,q.impressions,q.position??""]),[],
+         ["Referring host","Verified source pages","Example"],...domains.map(d=>[d.domain,d.count,d.example])
+       ])}>Export client CSV</button></div><p>Latest saved observations for this project and date range. Query metrics cover only the saved rows.</p><h2>Recent activity</h2>
        <DataTable name="activity" columns={["Report","Saved","Details"]} rows={[...events,...records.history.filter(keep).map(decode)].sort((a,b)=>b.saved-a.saved).map(x=>[x.kind,new Date(x.saved).toLocaleString(),x.data.title||x.data.name||x.data.period||(x.rows?x.rows+" pages":x.data.pages?.length+" sources")])}/>
        {searches.length>0&&<><h2>Organic search reports</h2>{searches.map(x=><details key={x.id}><summary>{x.data.property} · {x.data.period} · {x.data.items.length} queries</summary><DataTable name="organic" columns={["Query","Clicks","Impressions","Position"]} rows={x.data.items.map(q=>[q.query,q.clicks,q.impressions,fmt(q.position)])}/></details>)}</>}
       </section>}
