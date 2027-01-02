@@ -223,3 +223,24 @@ test("planner uses saved access for discovery and ideas without rebuilding the i
  await assert.rejects(handlePlan(req(),true,allow,async()=>{throw Error("Retry")}),/Retry/);
  assert.equal(calls.length,4);
 });
+
+test("historical metrics preserve exact zero, grouped variants, missing data and paid index",async t=>{
+ const calls=[]
+ t.mock.method(globalThis,"fetch",async (url,init)=>{
+  calls.push([url,JSON.parse(init.body)])
+  return Response.json({results:calls.length===1?[{customer:{currencyCode:"USD"}}]:[{text:"boots",closeVariants:["boot"],keywordMetrics:{avgMonthlySearches:"0",averageCpcMicros:"1500000",competitionIndex:"41"}}]})
+ })
+ const request={action:"volume",customer:input.customer,manager:"",market:"geo",keywords:["Boots","boot","coat"]}
+ const r=await handlePlan(req(request),true,allow)
+ const data=await r.json()
+ assert.equal(r.status,200)
+ assert.equal(data.rows[0].volume,0)
+ assert.equal(data.rows[1].group,"boots")
+ assert.equal(data.rows[1].cpc,1.5)
+ assert.equal(data.rows[1].paidIndex,41)
+ assert.equal(data.rows[2].volume,null)
+ assert.match(calls[1][0],/:generateKeywordHistoricalMetrics$/)
+ assert.deepEqual(calls[1][1].geoTargetConstants,["geoTargetConstants/2268"])
+ assert.equal((await handlePlan(req({...request,keywords:Array(101).fill("term")}),true,allow)).status,400)
+ assert.equal(calls.length,2)
+})

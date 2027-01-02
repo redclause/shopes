@@ -106,11 +106,13 @@ function bid(v: Metric) {
   return n === null ? null : n / 1000000;
 }
 type Idea = {
+  group?:string;
   text: string;
   keywordIdeaMetrics?: {
     avgMonthlySearches?: Metric;
     averageCpcMicros?:Metric;
     competition?: string;
+    competitionIndex?:Metric;
     lowTopOfPageBidMicros?: Metric;
     highTopOfPageBidMicros?: Metric;
     monthlySearchVolumes?: {
@@ -147,6 +149,8 @@ export function report(results: Idea[], currency: string) {
         .slice(-12);
       return {
         keyword: r.text,
+        group:r.group,
+        paidIndex:(number(m?.competitionIndex)??101)<=100?number(m?.competitionIndex):null,
         volume: number(m?.avgMonthlySearches),
         cpc:bid(m?.averageCpcMicros),
         competition:
@@ -161,3 +165,23 @@ export function report(results: Idea[], currency: string) {
   return { rows, currency, checkedAt: new Date().toISOString() };
 }
 export type Plan = ReturnType<typeof report>;
+
+export const marketCodes:Record<string,string>={
+ usa:"2840",gbr:"2826",can:"2124",aus:"2036",deu:"2276",fra:"2250",esp:"2724",geo:"2268",
+ ita:"2380",ind:"2356",tur:"2792",pol:"2616",nld:"2528",jpn:"2392",bra:"2076",ukr:"2804",mex:"2484"
+}
+export const keywordKey=(term:string)=>term.normalize("NFKC").toLowerCase().trim().replace(/\s+/g," ")
+export function demandRequest(input:{customer:string,manager:string,market:string,keywords:string[]}){
+ const customer=account(input.customer),manager=input.manager.trim()?account(input.manager):""
+ if(typeof input.market!=="string"||input.market&&!Object.hasOwn(marketCodes,input.market))throw Error("Invalid market")
+ if(!Array.isArray(input.keywords)||!input.keywords.length||input.keywords.length>100||input.keywords.some(k=>typeof k!=="string"||!k.trim()||k.length>80||k.trim().split(/\s+/).length>10||/[\r\n]/.test(k)))throw Error("Invalid keywords")
+ return {customer,manager,body:{keywords:[...new Set(input.keywords.map(keywordKey))],keywordPlanNetwork:"GOOGLE_SEARCH",historicalMetricsOptions:{includeAverageCpc:true},...(input.market?{geoTargetConstants:["geoTargetConstants/"+marketCodes[input.market]]}:{})}}
+}
+export function historicalReport(results:{text:string,closeVariants?:string[],keywordMetrics?:Idea["keywordIdeaMetrics"]}[],keywords:string[],currency:string){
+ const groups=new Map<string,typeof results[number]>()
+ for(const r of results){
+  if(typeof r.text!=="string")continue;
+  for(const phrase of [r.text,...(Array.isArray(r.closeVariants)?r.closeVariants:[])])if(typeof phrase==="string")groups.set(keywordKey(phrase),r)
+ }
+ return report(keywords.map(text=>{const group=groups.get(keywordKey(text));return {text,keywordIdeaMetrics:group?.keywordMetrics,group:group?.text}}),currency)
+}

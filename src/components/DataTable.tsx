@@ -116,8 +116,11 @@ export default function DataTable({
   rows,
   bulk,
   selectionState,
+  rowAction,toolbar,
   name,
 }: {
+  rowAction?:(keyword:string)=>ReactNode;
+  toolbar?:(keys:string[])=>ReactNode;
   columns: string[];
   rows: Entry[];
   selectionState?: { keys: string[]; set: (keys: string[]) => void };
@@ -224,6 +227,7 @@ export default function DataTable({
   }
   return (
     <div className="matrix">
+      {toolbar?.((selection.length?selection:shown).map(r=>r.text[0]))}
       <div className="line">
         <label className="find">
           <Search size={14} />
@@ -424,7 +428,7 @@ export default function DataTable({
                     title={r.text[i]}
                     className={/^[+\-]?[\d,.]+%?$/.test(r.text[i]) ? "num" : ""}
                   >
-                    <Cell value={r.cells[i]} />
+                    {i===0&&rowAction? <div className="kwCell">{rowAction(r.text[0])}<Cell value={r.cells[i]}/></div>:<Cell value={r.cells[i]} />}
                   </td>
                 ))}
               </tr>

@@ -48,7 +48,7 @@ export function ListCache({ children }: { children: ReactNode }) {
   }
   return <ListContext.Provider value={read}>{children}</ListContext.Provider>;
 }
-function useLists(project: string | undefined) {
+export function useLists(project: string | undefined) {
   const read = useContext(ListContext)!;
   const [lists, set] = useState<List[]>([]),
     [error, warn] = useState(""),

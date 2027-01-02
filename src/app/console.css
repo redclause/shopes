@@ -909,3 +909,15 @@ body .work .paper.research .line button.research-run {background:var(--blue);col
 .work .intel .line button {overflow-wrap:anywhere;white-space:normal}
 body .work .intel .line button.intelRun {background:var(--blue);border-color:var(--blue);color:white}
 .work .intel small {color:var(--muted)}
+.kwCell {display:flex;align-items:center;gap:8px;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.kwCell > :last-child {min-width:0;overflow:hidden;text-overflow:ellipsis}
+body .work .matrix .kwCell button.kwAdd {display:inline-grid;place-items:center;padding:0;min-width:24px;height:24px;min-height:24px;background:white;color:var(--blue);border:1px solid #c6d5e2;border-radius:5px}
+body .work .matrix .kwCell button.kwAdd[aria-expanded=true] {background:var(--blue);color:white}
+.kwActions {position:fixed;z-index:5000;width:min(244px,calc(100vw - 16px));max-height:calc(100dvh - 16px);overflow:auto;display:grid;padding:5px;background:white;border:1px solid var(--line);box-shadow:0 5px 18px #19365524;border-radius:6px}
+body .kwActions :is(button,a){border:0;display:flex;gap:11px;align-items:center;text-align:left;color:var(--ink);background:white;text-decoration:none;padding:9px;cursor:pointer;font-size:13px;border-radius:4px}
+body .kwActions :is(button,a):is(:hover,:focus-visible){background:#eaf4ff;color:var(--blue)}
+.kwActions svg {width:16px;height:16px;color:var(--blue)}
+.kwDetails div{display:flex;justify-content:space-between;border-bottom:1px solid var(--line);padding:8px;gap:12px}
+.kwIntent{display:inline-block;text-align:center;width:23px;background:#e7f2ff;font-weight:650;color:var(--blue);border-radius:5px;padding:2px}
+body .work .line.kwTools .demandRun{color:white;background:var(--blue);border-color:var(--blue)}
+.work .kwTools small {color:var(--muted)}
