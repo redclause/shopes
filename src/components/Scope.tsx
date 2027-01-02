@@ -176,12 +176,11 @@ const side: Record<string, string[][]> = {
     ["/dashboard#projects", "Audit history"],
   ],
   "/product-intelligence": [
-    ["#product", "Product URL"],
-    ["#compare", "Competitor Analysis"],
-    ["#discovery","Product Discovery"],
-    ["#sync","Channel Sync Audit"],
-    ["#catalog", "Import catalog"],
-    ["/dashboard#meta", "Meta catalog"],
+    ["/dashboard#projects","Projects"],
+    ["/dashboard#search","Organic Search"],
+    ["/dashboard#brand","Brand Radar"],
+    ["/keyword-research#discover","Shopes Discover"],
+    ["/audit?mode=page","Single page audit"],
   ],
   "/backlink-maker": [
     ["#referrals", "Competitor gaps"],
@@ -324,12 +323,12 @@ export function Controls({ active }: { active: string }) {
         {error && <small role="alert">{error}</small>}
       </div>
       <aside className="rail">
-        <strong>{tools.find((x) => x[0] === active)?.[1]}</strong>
+        <strong>{active==="/product-intelligence"?"Related tools":tools.find((x) => x[0] === active)?.[1]}</strong>
         {links.map(([href, name]) => (
           <a
             key={href}
             href={href}
-            aria-current={href === route ? "page" : undefined}
+            aria-current={active!=="/product-intelligence"&&href === route ? "page" : undefined}
           >
             {name}
           </a>
