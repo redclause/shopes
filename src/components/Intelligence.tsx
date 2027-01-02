@@ -1,7 +1,9 @@
 "use client";
 import { useMemo, useState, useEffect, useRef } from "react";
 import { brandReport, type SearchRow } from "../lib/search-opportunities";
+import { requestDraft } from "../lib/request-draft";
 import { draftTitle } from "../lib/draft-title";
+import KeywordTable from "./KeywordTable";
 import DataTable from "./DataTable";
 import InfoTip from "./InfoTip";
 
@@ -91,7 +93,7 @@ export function BrandRadar({
           {loaded && (
             <>
               <h3>Matching searches · {current.brand}</h3>
-              <DataTable
+              <KeywordTable
                 key={current.brand}
                 name="brand-searches"
                 columns={["Query", "Clicks", "Impressions", "CTR", "Position"]}
@@ -117,13 +119,28 @@ const formats = [
   "FAQ outline",
   "Content brief",
 ];
-export function Writer({ rows }: { rows: SearchRow[] }) {
+export function Writer({
+  rows,
+  seed,
+}: {
+  rows: SearchRow[];
+  seed?: { keyword: string };
+}) {
   const [topic, type] = useState(""),
     [facts, edit] = useState(""),
     [format, choose] = useState(formats[0]),
     [output, show] = useState(""),
     [busy, wait] = useState(false),
     [note, say] = useState("");
+  useEffect(() => {
+    if (seed) {
+      wait(false);
+      type(seed.keyword);
+      edit("");
+      show("");
+      say("");
+    }
+  }, [seed]);
   const prompt =
     (format === "SEO titles"
       ? "Write three short SEO titles, one per line. Only use words present in the topic and facts. No introduction. Topic"
@@ -133,74 +150,52 @@ export function Writer({ rows }: { rows: SearchRow[] }) {
     ". Use only the following verified details: " +
     facts.trim() +
     ". Avoid unsupported claims, numbers or prices.";
-  const worker = useRef<Worker | null>(null);
-  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  function release() {
-    clearTimeout(timer.current);
-    worker.current?.terminate();
-    worker.current = null;
-  }
-  useEffect(() => () => release(), []);
+  const active = useRef<AbortController | null>(null);
   function stop(reason: string) {
-    release();
+    active.current?.abort();
+    active.current = null;
     wait(false);
     say(reason);
   }
-  function generate() {
+  useEffect(
+    () => () => {
+      active.current?.abort();
+      active.current = null;
+    },
+    [seed],
+  );
+  async function generate() {
+    if (active.current) return;
+    const task = new AbortController();
+    active.current = task;
     wait(true);
-    clearTimeout(timer.current);
     show("");
-    say(worker.current ? "Generating…" : "Loading local model…");
-    const fail = () =>
-      stop(
-        "Local generation unavailable. Check device memory and network access, or copy the prompt.",
-      );
+    say("Generating…");
+    const timeout = setTimeout(() => {
+      if (active.current === task) stop("Generation timed out.");
+    }, 45000);
     try {
-      const thread = (worker.current ??= new Worker(
-        new URL("./draft.worker.ts", import.meta.url),
-        { type: "module" },
-      ));
-      thread.onerror = fail;
-      thread.onmessageerror = fail;
-      thread.onmessage = ({ data }) => {
-        if (thread !== worker.current) return;
-        if (data.note) {
-          say(data.note);
-          return;
-        }
-        if (data.failed || !data.text) {
-          fail();
-          return;
-        }
-        clearTimeout(timer.current);
-        const result =
-          format === "SEO titles"
-            ? draftTitle(data.text, topic, facts)
-            : { text: data.text, fallback: false };
-        show(result.text);
-        say(
-          result.fallback
-            ? "Generated titles added unsupported terms. Showing a title assembled from your input."
-            : "Review all facts before publishing.",
+      const text = await requestDraft(format, topic, facts, task.signal);
+      if (active.current !== task) return;
+      const result =
+        format === "SEO titles"
+          ? draftTitle(text, topic, facts)
+          : { text, fallback: false };
+      if (result.fallback)
+        throw Error(
+          "No title matched the supplied facts. Add details and try again.",
         );
+      show(result.text);
+      say("Review all facts before publishing.");
+    } catch (e) {
+      if (active.current === task)
+        say(e instanceof Error ? e.message : "Generation failed.");
+    } finally {
+      clearTimeout(timeout);
+      if (active.current === task) {
+        active.current = null;
         wait(false);
-        timer.current = setTimeout(release, 120000);
-      };
-      thread.postMessage({
-        prompt,
-        limit:
-          format === "SEO titles"
-            ? 64
-            : format === "Meta description"
-              ? 72
-              : 180,
-      });
-      timer.current = setTimeout(
-        () => stop("Generation timed out. Retry or copy the prompt."),
-        300000,
-      );
-    } catch {
-      fail();
+      }
     }
   }
   async function copy(text: string) {
@@ -279,8 +274,8 @@ export function Writer({ rows }: { rows: SearchRow[] }) {
         />
       </label>
       <small>
-        Runs on your device. First use downloads a model of several hundred MB.
-        Drafts are not published automatically.
+        Use public information only. Generating sends the topic and notes for
+        server AI processing. Drafts are not published automatically.
       </small>
       <div className="line">
         <button

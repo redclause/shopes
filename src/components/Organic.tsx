@@ -5,7 +5,7 @@ import Chart, { Tile, fmt } from "./Chart";
 import DataTable, { Drawer } from "./DataTable";
 import { organic, changes, combine, type Point } from "../lib/trends";
 import { performanceReport, queryPages } from "../lib/search-console";
-import { classifyIntent } from "../app/keyword-research/engine";
+import KeywordTable from "./KeywordTable";
 import { useScope } from "./Scope";
 import { matches } from "../lib/workspace";
 import { SaveReport, api } from "./AccountProjects";
@@ -126,6 +126,7 @@ export function Performance({
   const [pageUrl, inspect] = useState("");
   const [failure, failed] = useState(false);
   const [retry, again] = useState(0);
+  const Breakdown = pageUrl?KeywordTable:DataTable;
   const remote = ["Top pages", "Countries", "Devices"].includes(view);
   useEffect(() => {
     if (!report || !remote) return;
@@ -251,11 +252,6 @@ export function Performance({
         ) : (
           (n ?? "N/A")
         ),
-        classifyIntent(r.query, /[ა-ჰ]/.test(r.query) ? "Georgian" : "English"),
-        "N/A",
-        "N/A",
-        "N/A",
-        "N/A",
         report ? (
           <button className="textBtn" key="u" onClick={() => open(r)}>
             View pages ↗
@@ -419,7 +415,7 @@ export function Performance({
             Review lost clicks, positions 11–20 and top 10 queries without
             clicks. Click changes use matching queries from the previous period.
           </p>
-          <DataTable
+          <KeywordTable
             name="opportunities"
             key="opportunities"
             bulk={save}
@@ -451,7 +447,7 @@ export function Performance({
             impressions in this report. Actual results can differ.
           </p>
           {lab.length ? (
-            <DataTable
+            <KeywordTable
               name="click-lab"
               key="lab"
               bulk={save}
@@ -503,7 +499,7 @@ export function Performance({
           {failure ? (
             <button onClick={() => again((n) => n + 1)}>Retry report</button>
           ) : extra ? (
-            <DataTable
+            <Breakdown
               key={pageUrl || view}
               name={pageUrl ? "page-queries" : view}
               bulk={pageUrl ? save : undefined}
@@ -582,19 +578,14 @@ export function Performance({
             />
           )}
 
-          <DataTable
+          <KeywordTable
             columns={[
-              "Search query",
+              "Keyword",
               "Clicks",
               "Impressions",
               "CTR",
               "Avg. position",
               "Change",
-              "Intent",
-              "Volume",
-              "Difficulty",
-              "CPC",
-              "Paid competition",
               "Ranking URL",
             ]}
             rows={table}

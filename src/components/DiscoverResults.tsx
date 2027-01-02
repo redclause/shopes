@@ -4,7 +4,8 @@ import { discover, defaults } from "../lib/keyword-discovery";
 import type { Plan } from "../lib/ads-planner";
 import { Selection } from "./KeywordLibrary";
 import { useScope } from "./Scope";
-import DataTable, { Drawer } from "./DataTable";
+import KeywordTable from "./KeywordTable";
+import { Drawer } from "./DataTable";
 const display = (value: number | null) =>
   value === null
     ? "N/A"
@@ -120,13 +121,11 @@ export default function DiscoverResults({
           {new Date(plan.checkedAt).toLocaleDateString()}
         </small>
       </div>
-      <DataTable
+      <KeywordTable plan={plan}
         name="shopes-discover"
         selectionState={{ keys, set: pick }}
         columns={[
           "Keyword",
-          "Volume",
-          "CPC (" + plan.currency + ")",
           "Paid competition",
           "Low bid",
           "High bid",
@@ -144,8 +143,6 @@ export default function DiscoverResults({
             >
               {r.keyword}
             </button>,
-            r.volume ?? "N/A",
-            display(r.cpc),
             r.competition ?? "N/A",
             display(r.low),
             display(r.high),

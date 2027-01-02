@@ -1,6 +1,7 @@
 "use client";
 import { call as metaRequest } from "./MetaCatalog";
 import { BrandRadar, Writer } from "./Intelligence";
+import {KeywordNav} from "./KeywordTable";
 import InfoTip from "./InfoTip";
 import { ConnectionNotice, SearchGrant, useConnections } from "./Connections";
 import Grid from "./DataTable";
@@ -346,6 +347,7 @@ export function QueryReport({ dashboard = false }: { dashboard?: boolean }) {
   useEffect(() => {
     if (panel === "discover") remember(true);
   }, [panel]);
+  const [draft,write]=useState<{keyword:string}>();
   function choose(tab: string) {
     if (tab === "brand" || tab === "ai") {
       location.hash = tab;
@@ -378,6 +380,7 @@ export function QueryReport({ dashboard = false }: { dashboard?: boolean }) {
         ))}
       </div>
       <ListCache>
+      <KeywordNav.Provider value={{connected:!!status?.ads,write:keyword=>{write({keyword});choose("ai");window.scrollTo(0,0)},research:keyword=>{explore([keyword]);choose("discover");window.scrollTo(0,0)}}}>
         {panel === "library" && (
           <KeywordLibrary
             key={project?.id}
@@ -397,9 +400,9 @@ export function QueryReport({ dashboard = false }: { dashboard?: boolean }) {
               </div>
             ))}
         </div>
-      </ListCache>
+
       <div hidden={panel !== "ai"}>
-        <Writer key={project?.id || "no-project"} rows={rows} />
+        <Writer key={project?.id || "no-project"} rows={rows} seed={draft}/>
       </div>
       <section
         hidden={panel !== "organic" && panel !== "brand"}
@@ -523,6 +526,7 @@ export function QueryReport({ dashboard = false }: { dashboard?: boolean }) {
           loaded={!!source}
         />
       </div>
+      </KeywordNav.Provider></ListCache>
     </>
   );
 }

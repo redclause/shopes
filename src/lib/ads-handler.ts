@@ -1,4 +1,4 @@
-import { planRequest, report } from "./ads-planner.ts";
+import { planRequest, report, demandRequest,historicalReport } from "./ads-planner.ts";
 
 const headers = {
   "Cache-Control": "private, no-store",
@@ -27,7 +27,7 @@ export async function handlePlan(
     : (request.headers.get("authorization") ?? "");
   if (!/^Bearer [\w.~+/-]{1,4096}={0,2}$/.test(bearer))
     return failure(401, "Reconnect advertising.");
-  let plan: ReturnType<typeof planRequest>;
+  let plan: ReturnType<typeof planRequest>|ReturnType<typeof demandRequest>;
   try {
     if (Number(request.headers.get("content-length")) > 16384)
       return failure(413, "Input too large.");
@@ -48,7 +48,7 @@ export async function handlePlan(
     }
     const input = JSON.parse(content + decoder.decode());
     if (input?.action === "accounts") return accounts(bearer);
-    plan = planRequest(input);
+    plan = input?.action==="volume"?demandRequest(input):planRequest(input);
   } catch {
     return failure(400, "Check the account, seed and targeting fields.");
   }
@@ -101,6 +101,10 @@ export async function handlePlan(
         400,
         "Select an advertiser account with a billing currency.",
       );
+    if("keywords" in body){
+      const metrics=await query(":generateKeywordHistoricalMetrics",body)
+      return Response.json(historicalReport(metrics.results??[],body.keywords,customerData.currencyCode),{headers})
+    }
     const ideas = await query(":generateKeywordIdeas", body);
     return Response.json(
       report(ideas.results ?? [], customerData.currencyCode),
