@@ -8,7 +8,7 @@ import Grid from "./DataTable";
 import { Performance, type Source } from "./Organic";
 import { useScope } from "./Scope";
 import { range } from "../lib/trends";
-import { matches } from "../lib/workspace";
+import { projectProperty } from "../lib/workspace";
 import { useState, useRef, useMemo, useEffect, type ReactNode } from "react";
 import {
   catalog,
@@ -254,11 +254,11 @@ export function QueryReport({ dashboard = false }: { dashboard?: boolean }) {
         setSites(list);
         token.current = "stored";
         const choice = state.domain
-          ? list.find((x) => matches(state.domain, x))
+          ? projectProperty(state.domain, list)
           : list[0];
         if (!choice) {
           warn(
-            "No access to this domain. Select a verified property.",
+            "No exact site match. Select a verified property to load its report.",
           );
           return;
         }
@@ -326,7 +326,7 @@ export function QueryReport({ dashboard = false }: { dashboard?: boolean }) {
     if (!visible || seen.current === selection || busy) return;
     seen.current = selection;
     if (!token.current) return;
-    const next = sites.find((x) => state.domain && matches(state.domain, x));
+    const next = projectProperty(state.domain, sites);
     if (state.domain && !next) {
       select("");
       show([]);

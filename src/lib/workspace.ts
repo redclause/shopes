@@ -206,3 +206,25 @@ export function observation(kind: string, input: unknown, origin: string) {
   }
   throw Error();
 }
+
+// A parent domain covers other stores too. Never silently substitute it
+// or a path-specific property for the project's own site.
+export function projectProperty(origin: string, sites: string[]) {
+  let target: URL;
+  try {
+    target = new URL(origin);
+  } catch {
+    return undefined;
+  }
+  const exact = sites.find(
+    (site) => site.toLowerCase() === "sc-domain:" + target.hostname,
+  );
+  return exact ?? sites.find((site) => {
+    if (!/^https?:\/\//i.test(site)) return false;
+    try {
+      return new URL(site).href === target.origin + "/";
+    } catch {
+      return false;
+    }
+  });
+}
