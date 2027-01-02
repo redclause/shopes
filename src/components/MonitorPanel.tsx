@@ -92,6 +92,32 @@ function Board({ project, host }: { project: string; host: string }) {
     return () => c.abort();
   }, [project]);
   const flagged = rows.filter((x) => updates(x).length);
+  const links = rows
+    .filter((w) => w.kind === "link")
+    .map((w) => {
+      const [a, b] = samples(w);
+      const linked = a?.value.startsWith("Linked");
+      const state = !w.due
+        ? "Paused"
+        : w.issue
+          ? "Check failed"
+          : !a
+            ? "Pending"
+            : linked
+              ? b?.value === "No link detected"
+                ? "New"
+                : "Verified"
+              : b?.value.startsWith("Linked")
+                ? "Lost"
+                : "Not detected";
+      return {
+        state,
+        source: w.target,
+        domain: new URL(w.target).hostname.replace(/^www\./, ""),
+        a,
+      };
+    });
+  const current = links.filter((l) => ["New", "Verified"].includes(l.state));
   return (
     <section className={"paper " + s.panel}>
       <div className="line">
@@ -155,6 +181,43 @@ function Board({ project, host }: { project: string; host: string }) {
         The queue runs hourly. Each monitor retains up to 30 readings. Up to 12
         monitors per account.
       </small>
+      {links.length > 0 && (
+        <>
+          <h3>
+            Backlink index · {current.length} verified pages ·{" "}
+            {new Set(current.map((l) => l.domain)).size} referring domains
+          </h3>
+          <small>
+            First matching link per monitored page. Evidence shows the last
+            successful check.
+          </small>
+          <DataTable
+            name="monitored-links"
+            columns={[
+              "Referring page",
+              "Status",
+              "Domain",
+              "Anchor",
+              "Destination",
+              "Attributes",
+              "Last evidence",
+            ]}
+            rows={links.map(({ source, state, domain, a }) => [
+              source,
+              state,
+              domain,
+              a?.link?.anchor || "—",
+              a?.link?.destination || "—",
+              a?.link
+                ? a.link.nofollow
+                  ? "Nofollow / UGC / sponsored"
+                  : "No nofollow"
+                : "—",
+              a ? date(a.at) : "—",
+            ])}
+          />
+        </>
+      )}
       {error && <p role="alert">{error}</p>}
       <div className="line">
         <button aria-pressed={!alerts} onClick={() => only(false)}>

@@ -66,3 +66,18 @@ test("difficulty requires complete distinct organic observations, preserves real
   assert.equal(r.skipped, 1);
   assert.equal(linkBenchmark(ten("a", 1)).rows[0].percentile, null);
 });
+test("domain coverage and URL overlap only consider complete result sets", () => {
+  const rows = ["a", "b"].flatMap((k) =>
+    Array.from({ length: 10 }, (_, i) =>
+      [k, i + 1, "https://shop.test/" + (i < 4 ? "same" : k) + i, i].join("\t"),
+    ),
+  );
+  const data = linkBenchmark(
+    rows.join("\n") + "\nc\t1\thttps://other.test\t30",
+  );
+  assert.equal(data.domains.length, 1);
+  assert.equal(data.domains[0].coverage, 2);
+  assert.equal(data.domains[0].top3, 6);
+  assert.equal(data.overlap[0].shared, 4);
+  assert.equal(data.rankings.length, 20);
+});

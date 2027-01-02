@@ -17,6 +17,7 @@ export type Job = {
 export type Reading = {
   at: number;
   value: string;
+  link?: { anchor: string; destination: string; nofollow: boolean };
   price?: number;
   currency?: string;
   stock?: string;
@@ -101,6 +102,13 @@ export async function readPublic(
     ]).hits[0];
     return {
       at,
+      link: hit
+        ? {
+            anchor: hit.anchorText.slice(0, 180),
+            destination: hit.resolvedUrl.split(/[?#]/)[0].slice(0, 1024),
+            nofollow: hit.isNofollow,
+          }
+        : undefined,
       value: hit
         ? "Linked · " + (hit.isNofollow ? "nofollow" : "no nofollow attribute")
         : "No link detected",
@@ -237,6 +245,13 @@ export function changes(now: Reading, before?: Reading) {
       now.price !== before.price
     )
       notes.push(now.currency + " " + before.price + " → " + now.price);
+  } else if (now.link && before.link) {
+    if (now.link.anchor !== before.link.anchor)
+      notes.push("Anchor text changed");
+    if (now.link.destination !== before.link.destination)
+      notes.push("Destination changed");
+    if (now.link.nofollow !== before.link.nofollow)
+      notes.push("Link attributes changed");
   } else if (now.value !== before.value)
     notes.push(before.value + " → " + now.value);
   return notes;

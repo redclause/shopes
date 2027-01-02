@@ -127,6 +127,7 @@ function Keywords() {
 }
 function Benchmark() {
   const [input, set] = useState("");
+  const [view, change] = useState("Difficulty");
   const result = useMemo(() => linkBenchmark(input), [input]);
   return (
     <>
@@ -155,23 +156,98 @@ function Benchmark() {
             {result.rows.length} complete · {result.incomplete} incomplete ·{" "}
             {result.skipped} invalid or duplicate rows
           </small>
-          <DataTable
-            name="organic-link-difficulty"
-            columns={[
-              "Keyword",
-              "Relative link difficulty",
-              "Median domains",
-              "Minimum",
-              "Maximum",
-            ]}
-            rows={result.rows.map((x) => [
-              x.keyword,
-              x.percentile == null ? "—" : x.percentile + "%",
-              x.median,
-              x.min,
-              x.max,
-            ])}
-          />
+          <div className="line">
+            {[
+              "Difficulty",
+              "Competing domains",
+              "SERP overlap",
+              "Ranking pages",
+            ].map((k) => (
+              <button
+                key={k}
+                aria-pressed={view === k}
+                onClick={() => change(k)}
+              >
+                {k}
+              </button>
+            ))}
+          </div>
+          {view === "Competing domains" ? (
+            <DataTable
+              key={view}
+              name="serp-domains"
+              columns={[
+                "Domain",
+                "Keywords in top 10",
+                "Top 3 results",
+                "Best rank",
+                "Listings",
+              ]}
+              rows={result.domains.map((d) => [
+                d.domain,
+                d.coverage,
+                d.top3,
+                d.best,
+                d.entries,
+              ])}
+            />
+          ) : view === "SERP overlap" ? (
+            <>
+              <small>
+                Pairs with at least one identical ranking URL. High overlap may
+                indicate a shared search intent.
+              </small>
+              <DataTable
+                key={view}
+                name="serp-overlap"
+                columns={["Keyword", "Other keyword", "Shared URLs", "Overlap"]}
+                rows={result.overlap.map((d) => [
+                  d.keyword,
+                  d.peer,
+                  d.shared,
+                  d.shared * 10 + "%",
+                ])}
+              />
+            </>
+          ) : view === "Ranking pages" ? (
+            <DataTable
+              key={view}
+              name="serp-pages"
+              columns={[
+                "Keyword",
+                "Rank",
+                "Ranking URL",
+                "Domain",
+                "Referring domains",
+              ]}
+              rows={result.rankings.map((d) => [
+                d.keyword,
+                d.rank,
+                d.url,
+                d.domain,
+                d.rd,
+              ])}
+            />
+          ) : (
+            <DataTable
+              key={view}
+              name="organic-link-difficulty"
+              columns={[
+                "Keyword",
+                "Relative link difficulty",
+                "Median domains",
+                "Minimum",
+                "Maximum",
+              ]}
+              rows={result.rows.map((x) => [
+                x.keyword,
+                x.percentile == null ? "—" : x.percentile + "%",
+                x.median,
+                x.min,
+                x.max,
+              ])}
+            />
+          )}
         </>
       )}
     </>

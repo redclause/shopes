@@ -3,6 +3,7 @@ import { useState, useEffect, type ReactNode } from "react";
 import { SiteHeader, SiteFooter } from "../../components/SiteChrome";
 import { Connections } from "../../components/Connections";
 import dynamic from "next/dynamic";
+const Sharing=dynamic(()=>import("../../components/Sharing"))
 const MonitorPanel=dynamic(()=>import("../../components/MonitorPanel"),{loading:()=> <p role="status">Loading monitors…</p>})
 const ResearchTools=dynamic(()=>import("../../components/ResearchTools"),{loading:()=> <p role="status">Loading research…</p>})
 import Usage from "../../components/Usage";
@@ -59,6 +60,7 @@ export default function Workspace({
       <SiteHeader active="/dashboard" menu={menu} keywords={keywords} />
       <main className="work">
         <div className="workHeading" key={view}><div>{view!=="overview"&&<nav aria-label="Breadcrumb"><a href="#overview">Dashboard</a> / {state.project?.name||"Workspace"}</nav>}<h1>{titles[view]}</h1></div><div><a href={view==="actions"?"#overview":"#actions"}>{view==="actions"?"Overview":"Action Center"}</a><a href={view==="history"?"#projects":"#history"}>{view==="history"?"Projects":"Reports"}</a></div></div>
+        {view==="history"&&<Sharing/>}
         {view==="monitors"&&<MonitorPanel/>}
         {view==="research"&&<ResearchTools key={state.project?.id}/>}
         {["overview", "explorer", "rank", "history","actions"].includes(view) && (

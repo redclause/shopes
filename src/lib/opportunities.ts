@@ -154,7 +154,54 @@ export function linkBenchmark(input: string) {
       const r = [...g.values()].map((x) => x.rd).sort((a, b) => a - b);
       return { keyword, median: (r[4] + r[5]) / 2, min: r[0], max: r[9] };
     });
+  const rankings = complete.flatMap(({ keyword }) =>
+    [...map.get(keyword)!].map(([rank, { url, rd }]) => ({
+      keyword,
+      rank,
+      url,
+      rd,
+      domain: new URL(url).hostname.replace(/^www\./, ""),
+    })),
+  );
+  const domains = new Map<
+    string,
+    { positions: number[]; keywords: Set<string> }
+  >();
+  for (const row of rankings) {
+    const d = domains.get(row.domain) || {
+      positions: [],
+      keywords: new Set<string>(),
+    };
+    d.positions.push(row.rank);
+    d.keywords.add(row.keyword);
+    domains.set(row.domain, d);
+  }
+  const overlap = complete
+    .flatMap(({ keyword }, i) => {
+      const urls = new Set([...map.get(keyword)!.values()].map((x) => x.url));
+      return complete
+        .slice(i + 1)
+        .map(({ keyword: peer }) => ({
+          keyword,
+          peer,
+          shared: [...map.get(peer)!.values()].filter((x) => urls.has(x.url))
+            .length,
+        }))
+        .filter((r) => r.shared > 0);
+    })
+    .sort((a, b) => b.shared - a.shared);
   return {
+    rankings,
+    overlap,
+    domains: [...domains]
+      .map(([domain, d]) => ({
+        domain,
+        coverage: d.keywords.size,
+        best: Math.min(...d.positions),
+        top3: d.positions.filter((p) => p <= 3).length,
+        entries: d.positions.length,
+      }))
+      .sort((a, b) => b.coverage - a.coverage || b.top3 - a.top3),
     skipped,
     incomplete: map.size - complete.length,
     rows: complete.map((row) => ({
