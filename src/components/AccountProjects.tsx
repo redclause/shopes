@@ -9,6 +9,7 @@ import {
   type AuditRow,
 } from "../lib/workspace";
 import {useScope} from "./Scope";
+import {FolderOpen,ScanSearch,Clock3,Trash2,ChartNoAxesCombined,ClipboardList} from "lucide-react";
 import s from "./AccountProjects.module.css";
 export async function api<T>(body?: unknown, query = ""): Promise<T> {
   const res = await fetch("/api/workspace" + query, {
@@ -367,13 +368,25 @@ export default function AccountProjects() {
     [opened, open] = useState(""),
     [msg, warn] = useState(""),
     [busy, wait] = useState(false);
-  const active = projects.find((p) => p.id === opened);
+  const {state,choose}=useScope()
+  const [query,search]=useState(""),[filter,setFilter]=useState("all"),[sort,order]=useState("recent")
+  const groups=[
+    {key:"all",label:"All projects",icon:FolderOpen,test:()=>true},
+    {key:"audit",label:"Awaiting audit",icon:ScanSearch,test:(p:Project)=>!p.audited},
+    {key:"issues",label:"Checks to review",icon:ClipboardList,test:(p:Project)=>p.score!=null&&p.score<100},
+    {key:"search",label:"With search reports",icon:ChartNoAxesCombined,test:(p:Project)=>p.keywords!=null}
+  ]
+  const visible=projects.filter(groups.find(g=>g.key===filter)!.test).filter(p=>[p.name,p.origin,p.market,p.language].join(" ").toLowerCase().includes(query.trim().toLowerCase()))
+  if(sort==="name")visible.sort((a,b)=>a.name.localeCompare(b.name))
+  if(sort==="audit")visible.sort((a,b)=>(b.audited??0)-(a.audited??0))
+  if(sort==="score")visible.sort((a,b)=>(a.score??101)-(b.score??101))
+  if(sort==="queries")visible.sort((a,b)=>(b.keywords??-1)-(a.keywords??-1))
   async function change(body: unknown) {
     wait(true);
     warn("");
     try {
       await api(body);
-      toggle(false);
+      toggle(false);search("");setFilter("all");
       await reload();
     } catch (e) {
       warn(error(e));
@@ -425,89 +438,59 @@ export default function AccountProjects() {
         </form>
       )}
       <Notice text={msg || notice} />
-      {ready && (
-        <div className={s.scroll}>
-          <table>
-            <thead>
-              <tr>
-                {[
-                  "Store",
-                  "Market",
-                  "Last audit",
-                  "Checks passed",
-                  "Saved queries",
-                  "Actions",
-                ].map((x) => (
-                  <th key={x}>{x}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {projects.map((p) => (
-                <tr key={p.id}>
-                  <td>
-                    <strong>{p.name}</strong>
-                    <br />
-                    {p.origin}
-                  </td>
-                  <td>
-                    {p.market} · {p.language}
-                  </td>
-                  <td>
-                    {p.audited ? new Date(p.audited).toLocaleDateString() : "—"}
-                  </td>
-                  <td>{p.score === null ? "—" : p.score + "%"}</td>
-                  <td>{p.keywords ?? "—"}</td>
-                  <td>
-                    <div className={s.actions}>
-                      <a
-                        href={
-                          "/audit?url=" +
-                          encodeURIComponent(p.origin) +
-                          "&mode=site"
-                        }
-                      >
-                        Audit
-                      </a>
-                      <a href="#search">Organic Search</a>
-                      <button onClick={() => open(p.id === opened ? "" : p.id)}>
-                        History
-                      </button>
-                      <button
-                        disabled={busy}
-                        onClick={() => {
-                          if (
-                            confirm(
-                              "Delete " + p.name + " and all saved reports?",
-                            )
-                          )
-                            void change({
-                              action: "deleteProject",
-                              project: p.id,
-                            });
-                        }}
-                      >
-                        Delete
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+      {!ready && <p role="status">Loading projects…</p>}
+      {notice && <button onClick={reload}>Retry</button>}
+      {ready && !notice && !projects.length && !adding && (
+        <div className={s.start}>
+          <FolderOpen size={30}/>
+          <h3>Track your first store</h3>
+          <p>Add a website and choose its markets and languages. Save an audit or search report to start comparing results here.</p>
+          <button onClick={()=>toggle(true)}>Create your first project</button>
+          <a href="#integrations">Manage integrations →</a>
         </div>
       )}
-      {active && (
-        <History
-          project={active}
-          key={active.id + ":" + active.audited + ":" + active.keywords}
-          refresh={reload}
-        />
-      )}
-      <p>
-        Save up to 20 reports per type per project. The oldest is replaced when
-        you reach the limit.
-      </p>
+      {ready && projects.length>0 && <>
+        <div className={s.stats}>
+          {groups.map(({key,label,icon:Icon,test})=><button key={key} aria-pressed={filter===key} onClick={()=>setFilter(filter===key?"all":key)}>
+            <Icon size={17}/><span>{label}</span><strong>{projects.filter(test).length}</strong>
+          </button>)}
+        </div>
+        <div className={s.tools}>
+          <input type="search" aria-label="Search projects" placeholder="Search by name, domain, market or language" value={query} onChange={e=>search(e.target.value)}/>
+          <select aria-label="Sort projects" value={sort} onChange={e=>order(e.target.value)}>
+            <option value="recent">Newest projects</option>
+            <option value="name">Name A–Z</option>
+            <option value="audit">Latest audit</option>
+            <option value="score">Lowest pass rate</option>
+            <option value="queries">Most saved queries</option>
+          </select>
+          <span aria-live="polite">{visible.length} of {projects.length}</span>
+          {(query || filter!=="all")&&<button onClick={()=>{search("");setFilter("all")}}>Clear filters</button>}
+        </div>
+        {!visible.length && <p>No matching projects. Try another search or clear filters.</p>}
+        {visible.map(p=><article key={p.id} className={s.store} aria-label={p.name} data-active={state.project?.id===p.id}>
+          <div className={s.info}>
+            <div>
+              <h3><a href="#overview" onClick={()=>choose(p.id)}>{p.name}</a>{state.project?.id===p.id&&<small>Selected</small>}</h3>
+              <a href={p.origin} target="_blank" rel="noopener noreferrer">{p.origin.replace(/^https?:\/\//,"")} ↗</a>
+              <div>{[p.market,p.language].filter(Boolean).join(" · ")}</div>
+            </div>
+            <div>Last audit<strong>{p.audited? new Date(p.audited).toLocaleDateString("en-GB",{day:"numeric",month:"short",year:"numeric"}):"No audit saved"}</strong></div>
+            <div>Checks passed<strong>{p.score==null?"No score":p.score+"%"}</strong>{p.score!=null&&<progress aria-label="Checks passed" value={p.score} max={100}/>}</div>
+            <div>Saved queries<strong>{p.keywords==null?"No report":p.keywords.toLocaleString("en-US")}</strong></div>
+          </div>
+          <div className={s.links}>
+            <a href={"/audit?url="+encodeURIComponent(p.origin)+"&mode=site"} onClick={()=>choose(p.id)}><ScanSearch size={15}/>{p.audited?"Run audit":"Start audit"}</a>
+            <a href="#search" onClick={()=>choose(p.id)}>Organic Search</a>
+            <a href="#rank" onClick={()=>choose(p.id)}>Rank Tracker</a>
+            <a href="#actions" onClick={()=>choose(p.id)}>Action Center</a>
+            <button aria-expanded={opened===p.id} onClick={()=>open(opened===p.id?"":p.id)}><Clock3 size={14}/> {opened===p.id?"Hide history":"History"}</button>
+            <button aria-label={"Delete project "+p.name} title="Delete project" disabled={busy} onClick={()=>{if(confirm("Delete "+p.name+" and all saved reports?"))void change({action:"deleteProject",project:p.id})}}><Trash2 size={15}/></button>
+          </div>
+          {opened===p.id && <History project={p} key={p.id+":"+p.audited+":"+p.keywords} refresh={reload}/>}
+        </article>)}
+        <p>Each project keeps the latest 20 reports of each type.</p>
+      </>}
     </section>
   );
 }

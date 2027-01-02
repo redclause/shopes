@@ -108,8 +108,17 @@
   .triggerCopy {
     display: none;
   }
-  .menu {
-    max-height: 80svh;
-    overflow: auto;
-  }
+
 }
+.menu {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100vh - 74px);
+  max-height: calc(100dvh - 74px - env(safe-area-inset-bottom));
+}
+.scroll {min-height:0;overflow-y:auto;overscroll-behavior:contain;scroll-padding:4px}
+.menu form {flex:none;border-top:1px solid var(--line);margin-top:4px;padding-top:4px}
+.menuLink {padding-block:6px}
+.menuLink:focus-visible,.signOut:focus-visible {outline:2px solid var(--blue);outline-offset:-2px}
+@media(pointer:coarse){.menuLink,.signOut{min-height:44px}}
