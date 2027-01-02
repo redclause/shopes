@@ -2,6 +2,7 @@
 import { useRef, useState } from "react";
 import { combine, organic, type Metric, type Point } from "../lib/trends";
 import { exportCSV } from "./DataTable";
+import { Expand,saveChart } from "./ReportControls";
 import { Download, Undo2 } from "lucide-react";
 export function fmt(n: unknown, unit = "") {
   return typeof n === "number" && Number.isFinite(n)
@@ -116,6 +117,7 @@ export default function Chart({
   metrics?: Metric[];
   title?: string;
 }) {
+  const [caption,annotate]=useState(""),[adding,ask]=useState(false);
   const [keys, select] = useState(metrics.slice(0, 2).map((m) => m.key)),
     [unit, group] = useState("Daily"),
     [compare, set] = useState(false),
@@ -174,6 +176,9 @@ export default function Chart({
             <option key={u}>{u}</option>
           ))}
         </select>
+        <Expand type="chart"/>
+        <button type="button" aria-pressed={adding} disabled={!rows.length} onClick={()=>ask(!adding)}>{adding?"Done":"Annotate"}</button>
+        <button type="button" disabled={!rows.length} onClick={()=>saveChart(title,rows,old,active,caption)}>PNG</button>
         {!!zoom.length && (
           <button onClick={reset}>
             <Undo2 size={13} /> Reset
@@ -197,6 +202,7 @@ export default function Chart({
           <Download size={13} /> CSV
         </button>
       </div>
+      {adding?<input aria-label="Chart annotation" value={caption} maxLength={160} onChange={e=>annotate(e.target.value)} placeholder="Add a note for this chart and PNG export"/>:caption&&<p className="annotation">{caption}</p>}
       <div className="line legend">
         {metrics.map((m) => (
           <button

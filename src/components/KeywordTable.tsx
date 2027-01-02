@@ -21,7 +21,7 @@ import {
   ChartColumn,
   Lightbulb,
 } from "lucide-react";
-import DataTable, { Drawer } from "./DataTable";
+import DataTable, { Drawer,exportCSV } from "./DataTable";
 import { Selection, useLists } from "./KeywordLibrary";
 import { useScope, countries } from "./Scope";
 import { api } from "./AccountProjects";
@@ -166,6 +166,7 @@ function KeywordView({
     [busy, wait] = useState(false);
   const [accounts, list] = useState<Account[]>([]),
     [account, pick] = useState("");
+  const [basket,collect]=useState<string[]>([]),[compare,review]=useState(false)
   const [segment, filter] = useState("All");
   const [stored, save] = useState(new Map<string, Entry>());
   useEffect(() => {
@@ -227,7 +228,7 @@ function KeywordView({
         pop.current.style.left =
           Math.max(8, Math.min(innerWidth - 252, b.left)) + "px";
         pop.current.style.top =
-          Math.max(8, Math.min(innerHeight - 300, b.bottom + 4)) + "px";
+          Math.max(8, Math.min(innerHeight - 390, b.bottom + 4)) + "px";
       }
     }
     window.addEventListener("scroll", reposition, true);
@@ -454,7 +455,7 @@ function KeywordView({
         open({
           keyword,
           left: Math.max(8, Math.min(innerWidth - 252, b.left)),
-          top: Math.max(8, Math.min(innerHeight - 300, b.bottom + 4)),
+          top: Math.max(8, Math.min(innerHeight - 390, b.bottom + 4)),
         });
       }}
     >
@@ -466,6 +467,8 @@ function KeywordView({
     const { keyword } = menu;
     open(null);
 
+    if(kind==="compare"){collect(old=>[...new Set([...old,keyword])].slice(0,5));return}
+    if(kind==="export"){const row=expanded.find(r=>text(r[0])===keyword);if(row)exportCSV("keyword",[headers,row.map(text)]);return}
     if (kind === "ideas") return nav.research(keyword);
     if (kind === "copy") {
       if (!navigator.clipboard) return window.prompt("Copy keyword", keyword);
@@ -481,6 +484,8 @@ function KeywordView({
     <>
       {message && !detail && <p role="status">{message}</p>}
       {quick}
+      {basket.length>0&&<div className="kwQuick"><button disabled={basket.length<2} onClick={()=>review(true)}>Compare ({basket.length}/5)</button>{basket.map(value=><button key={value} onClick={()=>collect(basket.filter(v=>v!==value))}>{value} ×</button>)}<button onClick={()=>collect([])}>Clear</button></div>}
+      {compare&&<Drawer title="Compare keywords" close={()=>review(false)}><DataTable name="comparison" columns={["Metric",...basket]} rows={headers.slice(1).map((h,i)=>[h,...basket.map(k=>{const row=details.find(x=>x.k===k);const m=metrics.get(keywordKey(k));if(!row)return "—";return [text(row.label),m?.volume??"—",m?.cpc??"—",m?.paidIndex??"—",...row.cells.slice(1).map(text)][i]})])}/></Drawer>}
       <DataTable
         unavailable={hasDemand ? [] : [2, 3, 4]}
         {...props}
@@ -528,6 +533,8 @@ function KeywordView({
               <ChartColumn />
               Keyword overview
             </button>
+            <button disabled={basket.includes(menu.keyword)||basket.length>=5} onClick={()=>choose("compare")}><ChartColumn/>Add to comparison</button>
+            <button onClick={()=>choose("export")}><ListPlus/>Export keyword</button>
             <button onClick={() => choose("ideas")}>
               <Lightbulb />
               Find related ideas

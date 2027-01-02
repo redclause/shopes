@@ -62,3 +62,10 @@
 .shell{background:#eef3f8;border-top:52px solid var(--navy);font-family:var(--font-body)}
 .card{border-top:3px solid #34c5de;padding:30px 28px}
 .content h1{letter-spacing:-.5px;color:var(--navy)}
+.shell{border:none;background:#102a47;background-image:radial-gradient(#224464 1px,transparent 1px);background-size:20px 20px}
+.card{border-radius:8px;box-shadow:0 16px 44px #06152744;width:min(425px,100%);padding:38px 30px;border:1px solid #d7e7f4}
+.content h1{font-size:24px;margin-bottom:10px}
+.content>p{color:#516580;line-height:1.5;margin:0 auto 24px;max-width:290px}
+.providers button{border-radius:5px;font-family:inherit}
+@media(prefers-reduced-motion:no-preference){.card{animation:enter .25s ease-out}.providers button{transition:box-shadow .16s,background .16s}.providers button:hover{box-shadow:0 2px 4px #102a4712}}
+@keyframes enter{from{opacity:0;transform:translateY(7px)}}

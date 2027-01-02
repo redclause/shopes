@@ -16,6 +16,7 @@ import {
   X,
   Bookmark,
 } from "lucide-react";
+import { Expand } from "./ReportControls";
 import { csvText } from "../lib/product-page";
 export function exportCSV(name: string, rows: (string | number)[][]) {
   const el = document.createElement("a");
@@ -105,6 +106,7 @@ export function Drawer({
 }
 type Entry = ReactNode[] | (() => ReactNode[]);
 type View = {
+  sequence?:number[]; reveal?:number[];
   hidden: number[];
   sizes: Record<number, number>;
   order: number;
@@ -203,7 +205,15 @@ export default function DataTable({
   }, [data, term, column, op, order, dir]);
   const start = page * limit < filtered.length ? page * limit : 0,
     shown = filtered.slice(start, start + limit);
-  const ids = columns.map((_, i) => i).filter((i) => !hidden.includes(i)&&!unavailable.includes(i));
+  const empty=useMemo(()=>columns.map((_,i)=>i).filter(i=>i>0&&data.length&&data.every(r=>["N/A","—",""].includes(r.text[i]))),[data,columns.length])
+  const natural=columns.map((_,i)=>i)
+  const sequence=view.sequence?.length===columns.length&&view.sequence[0]===0&&new Set(view.sequence).size===columns.length&&view.sequence.every(n=>natural.includes(n))?view.sequence:natural
+  const ids=sequence.filter(i=>!hidden.includes(i)&&!unavailable.includes(i)&&(!empty.includes(i)||view.reveal?.includes(i)))
+  function reorder(i:number,j:number){
+   if(!i||!j||i===j||!sequence.includes(i)||!sequence.includes(j))return
+   const next=sequence.filter(v=>v!==i);next.splice(sequence.indexOf(j),0,i);apply({...view,sequence:next})
+  }
+  const moving=useRef(0)
   const checked = selectionState
     ? new Set(
         data
@@ -268,27 +278,28 @@ export default function DataTable({
           ))}
         </select>
         <span className="push" />
+        <Expand type="matrix"/>
         <details>
           <summary>
             <Columns3 size={14} /> Columns
           </summary>
           <div>
-            {columns.map((c, i) => unavailable.includes(i)?null:(
+            {sequence.map(i=>unavailable.includes(i)?null:(
               <label key={i}>
                 <input
                   disabled={!i}
                   type="checkbox"
-                  checked={!hidden.includes(i)}
+                  checked={ids.includes(i)}
                   onChange={(e) =>
                     apply({
                       ...view,
-                      hidden: e.target.checked
+                      reveal:e.target.checked?[...new Set([...(view.reveal||[]),i])]:(view.reveal||[]).filter(v=>v!==i),hidden: e.target.checked
                         ? hidden.filter((x) => x !== i)
                         : [...hidden, i],
                     })
                   }
                 />
-                {c}
+                {columns[i]} {empty.includes(i)?"(empty)":""}
               </label>
             ))}
             <button
@@ -332,7 +343,8 @@ export default function DataTable({
           </button>
         )}
       </div>
-      <div className="matrixScroll">
+      {term&&<div className="filterChip"><button type="button" onClick={()=>search("")}>{columns[column]||"All columns"} {op} “{term}” ×</button></div>}
+      <div className="matrixScroll" tabIndex={0} aria-label="Scrollable report">
         <table
           style={{
             width: "100%",
@@ -362,6 +374,13 @@ export default function DataTable({
                 <th
                   key={i}
                   style={{ width: sizes[i] || (!i ? 230 : 140) }}
+                  draggable={i!==0}
+                  onDragStart={e=>{moving.current=i;e.dataTransfer.effectAllowed="move";e.dataTransfer.setData("text/plain",columns[i])}}
+                  onDragOver={e=>{if(i&&moving.current)e.preventDefault()}}
+                  onDragEnd={()=>{moving.current=0}}
+                  onDrop={e=>{e.preventDefault();reorder(moving.current,i);moving.current=0}}
+                  onKeyDown={e=>{if(e.altKey&&["ArrowRight","ArrowLeft"].includes(e.key)){e.preventDefault();reorder(i,ids[ids.indexOf(i)+(e.key==="ArrowRight"?1:-1)])}}}
+                  title={i?"Drag or press Alt + Left / Right to move":undefined}
                   aria-sort={
                     order === i
                       ? dir > 0

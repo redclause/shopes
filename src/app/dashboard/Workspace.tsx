@@ -2,6 +2,7 @@
 import { useState, useEffect, type ReactNode } from "react";
 import { SiteHeader, SiteFooter } from "../../components/SiteChrome";
 import { Connections } from "../../components/Connections";
+import Usage from "../../components/Usage";
 import History from "../../components/History";
 import { useScope } from "../../components/Scope";
 
@@ -27,13 +28,13 @@ export default function Workspace({
     meta: "Meta catalog",
     search: "Organic Search",
     brand: "Brand Radar",
-    ai: "Generative AI",
+    ai: "AI Studio",actions:"Action Center",
     rank: "Rank Tracker",
     explorer: "Site Explorer",
     integrations: "Settings / Integrations",
     account: "My account",
     audits: "Scan a store",
-    history: "Project history",
+    history: "Reports",
   };
   const view = Object.hasOwn(titles, state.hash) ? state.hash : "overview";
   useEffect(() => {
@@ -54,8 +55,8 @@ export default function Workspace({
     <>
       <SiteHeader active="/dashboard" menu={menu} keywords={keywords} />
       <main className="work">
-        <h1>{titles[view]}</h1>
-        {["overview", "explorer", "rank", "history"].includes(view) && (
+        <div className="workHeading" key={view}><div>{view!=="overview"&&<nav aria-label="Breadcrumb"><a href="#overview">Dashboard</a> / {state.project?.name||"Workspace"}</nav>}<h1>{titles[view]}</h1></div><div><a href={view==="actions"?"#overview":"#actions"}>{view==="actions"?"Overview":"Action Center"}</a><a href={view==="history"?"#projects":"#history"}>{view==="history"?"Projects":"Reports"}</a></div></div>
+        {["overview", "explorer", "rank", "history","actions"].includes(view) && (
           <History key={state.project?.id || "none"} view={view} />
         )}
         {view === "explorer" && (
@@ -76,6 +77,7 @@ export default function Workspace({
         {view === "account" && (
           <section className="paper">
             {account}
+            <Usage projects={state.projects.length}/>
             <div className="line">
               <a href="#integrations">Manage integrations</a>
               <a href="#projects">Your projects</a>

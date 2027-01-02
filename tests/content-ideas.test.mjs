@@ -10,7 +10,7 @@ test("angles follow the topic, incomplete phrases get a prompt", () => {
     /მაგალითი/,
   );
   const ideas = starterIdeas("how to convert a photo?").ideas;
-  assert.equal(new Set(ideas.map((i) => i.description)).size, 3);
+  assert.equal(new Set(ideas.map((i) => i.description)).size, 5);
   assert.deepEqual(parseIdeas(JSON.stringify(ideas)), ideas);
   assert.ok(
     payload({ format: "Article ideas", topic: "sand core", facts: "" }),

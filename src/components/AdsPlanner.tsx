@@ -41,8 +41,8 @@ export function AdsPlanner({ research }: { research?: string[] }) {
     edit((old) => ({ ...old, seed: research.join("\n"), url: "" }));
     show(null);
   }, [research]);
-  function change(key: keyof PlanInput, value: string) {
-    edit((old) => ({ ...old, [key]: value }));
+  function change(key: Exclude<keyof PlanInput,"extraMarkets">, value: string) {
+    edit((old) => ({ ...old, [key]: value,...(key==="market"?{extraMarkets:old.extraMarkets?.filter(m=>m!==value)}:{}) }));
     show(null);
     warn("");
   }
@@ -199,6 +199,10 @@ export function AdsPlanner({ research }: { research?: string[] }) {
                 </select>
               </label>
             </div>
+            <details className="marketList"><summary>Additional markets · {input.extraMarkets?.length||0}</summary>
+              <small>Results combine all selected markets in one search.</small>
+              <div className="line">{Object.entries(markets).filter(([id])=>input.market!==id).map(([id,label])=><label key={id}><input type="checkbox" checked={input.extraMarkets?.includes(id)||false} onChange={e=>{const values=new Set(input.extraMarkets);if(e.target.checked)values.add(id);else values.delete(id);edit({...input,extraMarkets:[...values]});show(null)}}/>{label}</label>)}</div>
+            </details>
             <label>
               Keywords
               <textarea

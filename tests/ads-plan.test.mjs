@@ -244,3 +244,8 @@ test("historical metrics preserve exact zero, grouped variants, missing data and
  assert.equal((await handlePlan(req({...request,keywords:Array(101).fill("term")}),true,allow)).status,400)
  assert.equal(calls.length,2)
 })
+test("additional countries share one plan and reject invalid IDs",()=>{
+ const p=planRequest({...input,extraMarkets:["2840","2268","2840"]})
+ assert.deepEqual(p.body.geoTargetConstants,["geoTargetConstants/2268","geoTargetConstants/2840"])
+ assert.throws(()=>planRequest({...input,extraMarkets:["bad"]}))
+})

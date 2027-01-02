@@ -9,7 +9,7 @@ import {
 } from "react";
 import { usePathname } from "next/navigation";
 import { type Project, projectUrl } from "../lib/workspace";
-import { Globe, Search, Folder, Settings, CalendarDays } from "lucide-react";
+import { PanelLeft, LayoutGrid,FolderOpen,Search as Glass,ScanSearch,Boxes,Activity,PenLine,ChartNoAxesCombined,ClipboardList,UserCircle,Target,Globe, Search, Folder, Settings, CalendarDays } from "lucide-react";
 export const countries = {
   "": "All countries",
   geo: "Georgia",
@@ -155,7 +155,7 @@ const workspace = [
   ["#projects", "Projects"],
   ["#search", "Organic Search"],
   ["#brand","Brand Radar"],
-  ["#ai","Generative AI"],
+  ["#ai","AI Studio"],["#actions","Action Center"],["#history","Reports"],
   ["#explorer", "Site Explorer"],
   ["#rank", "Rank Tracker"],
   ["#audits", "Scan a store"],
@@ -322,31 +322,54 @@ export function Controls({ active }: { active: string }) {
         )}
         {error && <small role="alert">{error}</small>}
       </div>
-      <aside className="rail">
+      <aside className="rail"><Collapse/>
         <strong>{active==="/product-intelligence"?"Related tools":tools.find((x) => x[0] === active)?.[1]}</strong>
-        {links.map(([href, name]) => (
+        {links.map(([href, name],i) => {const Icon=([LayoutGrid,FolderOpen,Glass,ScanSearch,PenLine,Target,ClipboardList,Globe,ChartNoAxesCombined,Activity,Boxes][i]||LayoutGrid);return (
           <a
-            key={href}
+            key={href} title={name} aria-label={name}
             href={href}
             aria-current={active!=="/product-intelligence"&&href === route ? "page" : undefined}
           >
-            {name}
+            <Icon size={15}/><span>{name}</span>
           </a>
-        ))}
+        )})}
         <strong>Settings</strong>
         <a
-          href="/dashboard#integrations"
+          href="/dashboard#integrations" aria-label="Integrations" title="Integrations"
           aria-current={hash === "integrations" ? "page" : undefined}
         >
-          <Settings size={14} /> Integrations
+          <Settings size={15} /><span>Integrations</span>
         </a>
         <a
-          href="/dashboard#account"
+          href="/dashboard#account" aria-label="Account" title="Account"
           aria-current={hash === "account" ? "page" : undefined}
         >
-          My account
+          <UserCircle size={15}/><span>My account</span>
         </a>
       </aside>
     </>
+  );
+}
+export function Collapse() {
+  const [small, set] = useState(false);
+  useEffect(() => {
+    try {
+      set(localStorage.getItem("shopes:compact") === "1");
+    } catch {}
+  }, []);
+  return (
+    <button
+      className="collapseRail"
+      aria-label={small ? "Expand sidebar" : "Collapse sidebar"}
+      aria-pressed={small}
+      onClick={() => {
+        set(!small);
+        try {
+          localStorage.setItem("shopes:compact", small ? "0" : "1");
+        } catch {}
+      }}
+    >
+      <PanelLeft size={16} />
+    </button>
   );
 }

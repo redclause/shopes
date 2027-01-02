@@ -158,11 +158,17 @@ export function extractProduct(html: string, url: string): ProductData {
   const previous = specs.find(spec => spec && /^(?:https?:\/\/schema\.org\/)?StrikethroughPrice$/i.test(textValue(spec.priceType)) && textValue(spec.priceCurrency).toUpperCase()===currency.toUpperCase());
   const prior = Number(textValue(previous?.price));
   const image = schema?.image;
-  const schemaImages = Array.isArray(image) ? image.length : image ? 1 : 0;
-  const imageCount = Math.max(imageTags.length, schemaImages);
-  const imagesWithAlt = imageTags.filter((tag) =>
+  const platform=/cdn\.shopify\.com|Shopify\.theme/i.test(html)?"Shopify":/woocommerce|wp-content\/plugins\/woocommerce/i.test(html)?"WooCommerce":/wp-content\//i.test(html)?"WordPress":undefined
+  const pathOf=(src:string)=>{if(!src?.trim())return "";try{const a=new URL(src,url||undefined);if(a.protocol==="https:"&&!a.port&&!a.username&&!a.password&&!/(?:^|[_.\/-])(?:logo|icon|avatar|placeholder|pixel|banner)(?:[_.\/-]|$)/i.test(a.pathname))return a.origin+a.pathname}catch{}return ""}
+  const rawImages=(Array.isArray(image)?image:[image]).map(x=>typeof x==="string"?x:textValue(x?.contentUrl||x?.url))
+  if(!rawImages.some(Boolean)&&schema&&meta["og:image"])rawImages.push(meta["og:image"]);const imagePaths=new Set(rawImages.map(pathOf).filter(Boolean))
+  const photo=[...imagePaths][0]
+  const related=imageTags.filter(tag=>{const a=attrs(tag);return imagePaths.has(pathOf(a.src||a["data-src"]||""))})
+
+  const imageCount = imagePaths.size || 0;
+  const imagesWithAlt = new Set(related.filter((tag) =>
     Boolean(attrs(tag).alt?.trim()),
-  ).length;
+  ).map(tag=>pathOf(attrs(tag).src||attrs(tag)["data-src"]))).size;
   let canonical = "";
   for (const tag of linkTags) {
     const a = attrs(tag);
@@ -196,7 +202,12 @@ export function extractProduct(html: string, url: string): ProductData {
       .map(textValue)
       .find((x) => /^(?:\d{8}|\d{12,14})$/.test(x)),
     originalPrice: /^[a-z]{3}$/i.test(currency) && parsedPrice>0 && prior>parsedPrice && Number.isFinite(prior) ? prior : undefined,
-    htmlImages: imageTags.length,
+    htmlImages:imageTags.length,photo,platform,
+    seoTitle:clean(titleMatch?.[1]||"").slice(0,500)||undefined,
+    metaDescription:clean(meta.description||"").slice(0,1200)||undefined,
+    id:textValue(schema?.productID).slice(0,120)||undefined,
+    color:textValue(schema?.color).slice(0,100)||undefined,
+    size:textValue(schema?.size).slice(0,100)||undefined,
     title: clean(title).slice(0, 500) || undefined,
     description: clean(description).slice(0, 5000) || undefined,
     price: multi ? multi.price : Number.isFinite(parsedPrice) && parsedPrice > 0 ? parsedPrice : null,

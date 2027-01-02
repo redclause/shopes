@@ -2,6 +2,7 @@
 import { tools, Controls, useScope } from "./Scope";
 import type { ReactNode } from "react";
 import ShopesBrand from "./ShopesBrand";
+import Command from "./Command";
 import { Menu } from "lucide-react";
 import s from "./SiteChrome.module.css";
 
@@ -35,7 +36,7 @@ export function SiteHeader({
               }
             >
               {[
-                ...tools,
+                ...tools, ["/dashboard#brand","Brand Radar"],["/dashboard#ai","AI Studio"],["/dashboard#history","Reports"],["/dashboard#actions","Action Center"],["/dashboard#integrations","Integrations"],
                 ["/shops", "Shop Directory"],
                 ["/ai-small", "Snippet Preview"],
                 ["/blog", "Blog"],
@@ -65,7 +66,7 @@ export function SiteHeader({
               </a>
             ))}
           </nav>
-          <div className={s.user}>
+          <Command/><div className={s.user}>
             {menu ?? (
               <a href="/dashboard" className="account-link">
                 My account

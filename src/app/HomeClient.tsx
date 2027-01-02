@@ -111,10 +111,10 @@ export default function Home({ user, signOutAction }: HomeClientProps) {
           <div className="wrap">
             <div className={s.copy}>
               <h1>
-                Search intelligence <br />for <span>online stores.</span>
+                Find what’s holding <br />your <span>store back.</span>
               </h1>
               <p>
-                Discover search opportunities, compare listings and fix technical issues across your storefront.
+                See which searches lead to your products, compare listings and turn technical issues into a clear plan of action.
               </p>
               <form onSubmit={startAudit}>
                 <Globe2 size={20} />
@@ -144,7 +144,19 @@ export default function Home({ user, signOutAction }: HomeClientProps) {
                 </Link>
               </div>
             </div>
-            <nav className={s.jump} aria-label="Start exploring"><h2>Explore your store</h2>{[["/dashboard#explorer","Inspect a domain"],["/dashboard#rank","Track your rankings"],["/product-intelligence#compare","Compare product pages"],["/backlink-maker","Verify referring pages"]].map(([url,txt])=><a href={url} key={url}>{txt}<ArrowRight size={15}/></a>)}</nav>
+            <div className={s.visual}>
+<svg aria-hidden="true" viewBox="0 0 480 344" fill="none" strokeWidth="1.6" strokeLinejoin="round">
+<defs><pattern id="dots" width="18" height="18" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1" fill="#42708d"/></pattern></defs>
+<rect width="480" height="344" fill="url(#dots)"/>
+<g stroke="#527f9d"><path d="m28 233 216 97 207-102-212-93z"/><path d="m28 219 216 97 207-102-212-93z" fill="#143a58"/><path d="m89 219 155 70 146-75-151-66z" strokeDasharray="5 6"/></g>
+<g stroke="#7ce3ef"><path d="m161 106 101 43 72-34 14 103-90 47-116-49z" fill="#1d6cab"/><path d="m161 106 101 43-4 116-116-49z" fill="#35c7df"/><path d="m161 106 73-34 100 43-72 34z" fill="#104467"/>
+<path d="m181 115 6-33c6-45 52-27 50 17l-2 38m-10-57c14-52 62-17 57 19" strokeWidth="7" strokeLinecap="round"/>
+<path d="m169 165 68 30m-70-14 48 22" stroke="#103759" strokeWidth="6"/></g>
+<g className={s.beam} stroke="#9ef8ff"><path d="m87 170 158 66 150-75-153-63z" fill="#48efff" fillOpacity=".18"/><path d="m87 170 158 66 150-75" strokeWidth="3"/></g>
+<path d="M97 104V60h49m187 0h49v44M97 236v39h49m187 0h49v-39" stroke="#77c9fb" strokeWidth="3"/>
+</svg>
+{[["/dashboard#explorer","Site Explorer",Globe2],["/product-intelligence","Products",PackageSearch],["/dashboard#rank","Rank Tracker",ChartColumn]].map(([href,label,I])=>{const Icon=I as typeof Globe2;return <a key={String(href)} href={String(href)}><Icon size={16}/>{String(label)}</a>})}
+</div>
           </div>
         </section>
         <section className="wrap" id="platform">

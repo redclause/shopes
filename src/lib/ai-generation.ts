@@ -1,5 +1,5 @@
 const tasks = new Map([
- ["Article ideas",'Output a JSON array only with three distinct objects, each with a title (under 100 characters) and description (one short paragraph under 240 characters). Suggest specific article angles for the topic. No markdown or metrics.'],
+ ["Article ideas",'Output a JSON array only with five distinct objects, each with a title (under 100 characters) and description (one short paragraph under 240 characters). Suggest specific article angles for the topic. No markdown or metrics.'],
   [
     "SEO titles",
     "Write three SEO titles under 90 characters, one per line. Only use words in the supplied topic and notes.",
@@ -12,10 +12,13 @@ const tasks = new Map([
     "Product description",
     "Write a short product description using only the supplied facts.",
   ],
+  ["Article draft","Write a concise Markdown article based on the supplied brief, with a clear H1, H2 sections and practical next steps. Do not invent links."],
+  ["Content optimization","Review the supplied copy against the topic. Return targeted edits with reasons, then improved copy."],
+  ["Category description","Write a useful category introduction and explain how to choose between options based only on the supplied facts."],
   ["FAQ outline", "Outline five useful questions with brief answer notes."],
   [
     "Content brief",
-    "Provide a concise search intent analysis, proposed headings, and missing evidence to gather.",
+    "Provide a Markdown brief including intent, audience, purpose, related phrases, H1/H2/H3 outline, FAQ, SEO title, description, slug, internal linking ideas and missing evidence. Do not invent URLs.",
   ],
   [
     "Keyword ideas",
@@ -50,7 +53,7 @@ export function payload(value: unknown) {
       },
     ],
     max_tokens:
-      format === "SEO titles" || format === "Meta description" ? 160 : 480,
+      format === "SEO titles" || format === "Meta description" ? 160 : format==="Article ideas"||format==="Article draft"?850:480,
     temperature: 0.35,
   };
 }

@@ -3,6 +3,7 @@ import { useMemo, useState, useEffect, useRef } from "react";
 import { brandReport, type SearchRow } from "../lib/search-opportunities";
 import { requestDraft } from "../lib/request-draft";
 import { draftTitle } from "../lib/draft-title";
+import {citations} from "../lib/actions";
 import KeywordTable from "./KeywordTable";
 import DataTable from "./DataTable";
 import InfoTip from "./InfoTip";
@@ -24,6 +25,7 @@ export function BrandRadar({
     [rows, brands, input],
   );
   const current = report.find((x) => x.brand === active) || report[0];
+  const hosts=useMemo(()=>citations(input),[input]);
   const total = rows.reduce((n, r) => n + r.impressions, 0);
   return (
     <section className="paper intel">
@@ -57,6 +59,8 @@ export function BrandRadar({
         </label>
         <small>Only pasted samples are counted. No external monitoring.</small>
       </details>
+      {hosts.length>0&&<details><summary>Cited domains · {hosts.length}</summary><DataTable name="citations" columns={["Domain","Supplied answers containing URL"]} rows={hosts}/></details>}
+      {current&&loaded&&<div className="splitStats"><span>Branded queries <b>{current.matching.length}</b></span><span>Other queries <b>{rows.length-current.matching.length}</b></span><span>Branded clicks <b>{current.clicks}</b></span>{!!current.samples&&<span>Provided answers with brand <b>{current.mentioned} / {current.samples}</b></span>}</div>}
       {!loaded && (
         <p>
           Choose a verified site to see search metrics. You can analyze pasted
@@ -117,7 +121,7 @@ const formats = [
   "Meta description",
   "Product description",
   "FAQ outline",
-  "Content brief",
+  "Content brief","Article draft","Category description","Content optimization",
 ];
 export function Writer({
   rows,
@@ -126,6 +130,8 @@ export function Writer({
   rows: SearchRow[];
   seed?: { keyword: string; notes?:string };
 }) {
+  const [tone,voice]=useState("Clear"),[language,lang]=useState("Match topic"),[length,size]=useState("Concise")
+  const options="Tone: "+tone+". Language: "+language+". Length: "+length+". "
   const [topic, type] = useState(""),
     [facts, edit] = useState(""),
     [format, choose] = useState(formats[0]),
@@ -175,7 +181,7 @@ export function Writer({
       if (active.current === task) stop("Generation timed out.");
     }, 45000);
     try {
-      const text = await requestDraft(format, topic, facts, task.signal);
+      const text = await requestDraft(format, topic, format==="SEO titles"?facts:options+facts, task.signal);
       if (active.current !== task) return;
       const result =
         format === "SEO titles"
@@ -208,7 +214,7 @@ export function Writer({
   }
   return (
     <section className="paper intel">
-      <h2>Generative AI</h2>
+      <h2>Content editor</h2>
       <div className="line">
         <label>
           Format
@@ -241,6 +247,11 @@ export function Writer({
           />
         </label>
       </div>
+      {format!=="SEO titles"&&<div className="line">
+      <label>Tone<select disabled={busy} value={tone} onChange={e=>voice(e.target.value)}>{["Clear","Friendly","Technical","Editorial","Persuasive"].map(x=><option key={x}>{x}</option>)}</select></label>
+      <label>Language<select disabled={busy} value={language} onChange={e=>lang(e.target.value)}>{["Match topic","English","Georgian","French","German","Spanish","Italian","Portuguese","Japanese","Polish","Turkish"].map(x=><option key={x}>{x}</option>)}</select></label>
+      <label>Length<select disabled={busy} value={length} onChange={e=>size(e.target.value)}>{["Concise","Standard","Detailed"].map(x=><option key={x}>{x}</option>)}</select></label>
+      </div>}
       {!!rows.length && (
         <div className="line">
           From this report{" "}
@@ -263,7 +274,7 @@ export function Writer({
         Product facts or source notes
         <textarea
           disabled={busy}
-          maxLength={1200}
+          maxLength={1100}
           rows={4}
           value={facts}
           onChange={(e) => {
@@ -290,11 +301,12 @@ export function Writer({
             Stop
           </button>
         )}
-        <button disabled={!topic.trim()} onClick={() => copy(prompt)}>
+        <button disabled={!topic.trim()} onClick={() => copy((format==="SEO titles"?"":options)+prompt)}>
           Copy prompt
         </button>
       </div>
       <span role="status">{note}</span>
+      {!output&&!busy&&<button type="button" disabled={!topic.trim()} onClick={()=>{show("# "+topic.trim()+"\n\n"+facts);say("Manual draft. No AI request was made.")}}>Start manual draft</button>}
       {!!output && (
         <>
           <label>
@@ -305,7 +317,10 @@ export function Writer({
               onChange={(e) => show(e.target.value)}
             />
           </label>
-          <button onClick={() => copy(output)}>Copy draft</button>
+          <div className="line"><button onClick={() => copy(output)}>Copy draft</button>
+          <button onClick={()=>{const a=document.createElement("a");a.download=(topic.trim().replace(/[^\p{L}\p{N}]+/gu,"-").slice(0,80)||"draft")+".md";a.href=URL.createObjectURL(new Blob([output],{type:"text/markdown;charset=utf-8"}));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1500)}}>Save Markdown</button>
+          {format==="Content brief"&&<button disabled={output.length>1100} onClick={()=>{edit(output);choose("Article draft");show("");say("Review the brief before generating the article.")}}>Use brief for article</button>}
+          <small>{output.trim().split(/\s+/).length} words</small></div>
         </>
       )}
     </section>

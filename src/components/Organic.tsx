@@ -608,6 +608,7 @@ export function Performance({
               {issue && <p role="alert">{issue}</p>}
               <Chart points={trend} title="Query history" />
               <h3>Landing pages · current period</h3>
+              {pages.length>1&&<p role="status">Possible keyword overlap · {pages.length} URLs appeared for this query. Check whether they address the same intent before consolidating them.</p>}
               {pages.length ? (
                 <DataTable
                   columns={["Ranking URL", "Clicks", "Impressions", "Position"]}

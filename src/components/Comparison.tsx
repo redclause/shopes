@@ -1,4 +1,5 @@
 "use client";
+import {useState} from "react";
 import {terms} from "../lib/product-research";
 import {SaveObservation} from "./History";
 import {buildRecommendations} from "../lib/product-intelligence";
@@ -23,6 +24,8 @@ export function Comparison({
   competitors: ProductData[];
   checked: string;
 }) {
+  const [failedImage,hide]=useState("")
+  const showPhoto=product.photo&&failedImage!==product.photo&&/^https:\/\/(cdn\.shopify\.com|i\.etsystatic\.com|m\.media-amazon\.com|i\.ebayimg\.com)\//i.test(product.photo)
   const pages = [product, ...competitors.filter((p) => !p.error)],
     failed = competitors.filter((p) => p.error);
   const ownWords=new Set<string>(([product.title,product.description].join(" ")).normalize("NFKC").toLowerCase().match(/[\p{L}\p{M}\p{N}]+/gu)||[]);
@@ -49,7 +52,7 @@ export function Comparison({
     ["Discount", p=>p.originalPrice&&p.price?Math.round((1-p.price/p.originalPrice)*1000)/10+"%":undefined],
     ["Page keywords", p=>terms(p).join(", ")||undefined],
     ["Terms missing from yours",p=>p===product?undefined:terms(p).filter(w=>!ownWords.has(w)).join(", ")||undefined],
-    ["Page images",p=>p.imageCount],
+    ["Product images in markup",p=>p.imageCount||undefined],["SEO title",p=>p.seoTitle],["Meta description",p=>p.metaDescription],["Platform",p=>p.platform],["Product ID",p=>p.id],["Color",p=>p.color],["Size",p=>p.size],
     ["Description",p=>p.description?.slice(0,240)],
     ["Availability", (p) => p.availability],
     ["Rating", (p) => p.rating],
@@ -59,7 +62,7 @@ export function Comparison({
     [
       "Images with alt",
       (p) =>
-        p.htmlImages ? p.imagesWithAlt + " / " + p.htmlImages : undefined,
+        p.imageCount ? p.imagesWithAlt + " / " + p.imageCount : undefined,
     ],
     ["Description length", (p) => p.description?.length],
     ["Page score", (p) => scoreProduct(p).overall + " / 100"],
@@ -127,7 +130,14 @@ export function Comparison({
           ))}
         </ul>
       )}
-      <div className={s.scroll}>
+      {pages.length===1?<div className="listingProfile">
+        {showPhoto&&<img src={product.photo} width={216} height={272} alt={product.title||"Product"} referrerPolicy="no-referrer" loading="lazy" onError={()=>hide(product.photo!)}/>}
+        <div><small>{[product.brand,product.platform,hosts[0]].filter(Boolean).join(" · ")}</small>
+        <h2><a href={product.url} target="_blank" rel="noreferrer">{product.title||"Open listing"} ↗</a></h2>
+        <div className="listingValue">{listingPrice(product)} {product.availability&&<span>{product.availability.replace(/([a-z])([A-Z])/g,"$1 $2")}</span>}</div>
+        <dl>{rows.filter(([label])=>!["Listing","Brand","Price","Availability","Platform"].includes(String(label))).map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
+        <a href="/product-intelligence#compare">Compare listings →</a></div>
+      </div>:<div className={s.scroll}>
         <table>
           <thead>
             <tr>
@@ -153,7 +163,7 @@ export function Comparison({
             ))}
           </tbody>
         </table>
-      </div>
+      </div>}
       {pages.map((p,index)=>p.offers?.length?<details key={index} open={pages.length===1&&p.offers.length<=6}>
         <summary>{pages.length>1?(index?"Competitor "+index:"Your listing")+" · ":""}Offers ({p.offerCount})</summary>
         <div className={s.scroll}><table><thead><tr><th>Variant / offer</th><th>Price</th><th>Availability</th>{p.offers.some(o=>o.sku)&&<th>SKU</th>}</tr></thead>
