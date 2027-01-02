@@ -70,6 +70,43 @@ function textValue(value: unknown): string {
   return "";
 }
 
+function amount(raw:string) {
+ const value=/^\d+(?:\.\d+|,\d{1,2})?$/.test(raw)?Number(raw.replace(",", ".")):NaN
+ return Number.isFinite(value)&&value>0?value:undefined
+}
+function multipleOffers(raw:unknown) {
+ if(!Array.isArray(raw)||raw.length<2)return undefined
+ const offers=raw.slice(0,500).map((entry,i)=>{
+  const offer=entry&&typeof entry==="object"?entry:{}
+  const item=offer.itemOffered
+  const currency=textValue(offer.priceCurrency).toUpperCase()
+  return {
+   name:(textValue(item?.name)||textValue(offer.name)||"Offer "+(i+1)).slice(0,140),
+   price:amount(textValue(offer.price)),
+   currency:/^[A-Z]{3}$/.test(currency)?currency:undefined,
+   sku:(textValue(item?.sku)||textValue(offer.sku)).slice(0,100)||undefined,
+   availability:textValue(offer.availability).split("/").pop()?.slice(0,60)||undefined
+  }
+ })
+ const complete=offers.length===raw.length
+ const first=offers[0]
+ const currency=complete&&offers.every(x=>x.currency===first.currency)?first.currency:undefined
+ const prices=offers.flatMap(x=>x.price===undefined?[]:[x.price])
+ const min=Math.min(...prices),max=Math.max(...prices)
+ const priced=currency&&prices.length===raw.length
+ return {
+  offers:offers.slice(0,100),offerCount:raw.length,currency,
+  price:priced&&min===max?min:null,
+  priceRange:priced&&min!==max?{min,max}:undefined,
+  sku:complete&&offers.every(x=>x.sku===first.sku)?first.sku:undefined,
+  availability:complete&&offers.every(x=>x.availability===first.availability)?first.availability:
+    complete&&offers.every(x=>x.availability)?"Varies by offer":undefined
+ }
+}
+export function listingPrice(p: ProductData) {
+ if(p.priceRange)return [p.currency,p.priceRange.min+"–"+p.priceRange.max].filter(Boolean).join(" ")
+ return p.price?[p.currency,p.price].filter(Boolean).join(" "):undefined
+}
 export function extractProduct(html: string, url: string): ProductData {
   html = html.replace(/<!--[\s\S]*?-->/g, "");
   const schema = readProductJsonLd(html);
@@ -86,6 +123,7 @@ export function extractProduct(html: string, url: string): ProductData {
   }
 
   const offersRaw = schema?.offers;
+  const multi=multipleOffers(offersRaw);
   const offer = Array.isArray(offersRaw)
     ? offersRaw.length === 1
       ? offersRaw[0]
@@ -141,12 +179,13 @@ export function extractProduct(html: string, url: string): ProductData {
     "";
   const reviewCount = /^\d+$/.test(reviews) ? Number(reviews) : NaN;
   const availability =
-    textValue(offerObj.availability) || meta["product:availability"] || "";
+    multi?.availability || textValue(offerObj.availability) || textValue(schema?.availability) || meta["product:availability"] || "";
   const brand = textValue(schema?.brand) || "";
   const category = textValue(schema?.category) || "";
   return {
     url,
-    sku: textValue(schema?.sku).slice(0, 100) || undefined,
+    offers:multi?.offers,offerCount:multi?.offerCount,priceRange:multi?.priceRange,
+    sku: (textValue(schema?.sku)||multi?.sku||textValue(offerObj.sku)).slice(0, 100) || undefined,
     gtin: [
       schema?.gtin,
       schema?.gtin13,
@@ -160,8 +199,8 @@ export function extractProduct(html: string, url: string): ProductData {
     htmlImages: imageTags.length,
     title: clean(title).slice(0, 500) || undefined,
     description: clean(description).slice(0, 5000) || undefined,
-    price: Number.isFinite(parsedPrice) && parsedPrice > 0 ? parsedPrice : null,
-    currency: /^[a-z]{3}$/i.test(currency) ? currency.toUpperCase() : undefined,
+    price: multi ? multi.price : Number.isFinite(parsedPrice) && parsedPrice > 0 ? parsedPrice : null,
+    currency: multi ? multi.currency : /^[a-z]{3}$/i.test(currency) ? currency.toUpperCase() : undefined,
     brand: brand || undefined,
     category: category || undefined,
     imageCount,
