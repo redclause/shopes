@@ -3,6 +3,7 @@ import { useMemo, useState, useEffect, useRef } from "react";
 import { brandReport, type SearchRow } from "../lib/search-opportunities";
 import { requestDraft } from "../lib/request-draft";
 import { draftTitle } from "../lib/draft-title";
+import {answerGaps} from "../lib/research-insights";
 import {citations} from "../lib/actions";
 import KeywordTable from "./KeywordTable";
 import DataTable from "./DataTable";
@@ -25,6 +26,7 @@ export function BrandRadar({
     [rows, brands, input],
   );
   const current = report.find((x) => x.brand === active) || report[0];
+  const gaps=useMemo(()=>answerGaps(brands,input),[brands,input])
   const hosts=useMemo(()=>citations(input),[input]);
   const total = rows.reduce((n, r) => n + r.impressions, 0);
   return (
@@ -59,6 +61,10 @@ export function BrandRadar({
         </label>
         <small>Only pasted samples are counted. No external monitoring.</small>
       </details>
+      {report.length>1&&input.trim()&&<details open><summary>Competitor mentions without {report[0].brand} · {gaps.length}</summary>
+        <small>First brand compared with the other brands across the first 100 supplied answers.</small>
+        {gaps.length>0&&<DataTable name="answer-gaps" columns={["Answer","Competitors mentioned","Excerpt"]} rows={gaps.map(g=>[g.number,g.others.join(", "),g.answer.slice(0,200)])}/>}
+      </details>}
       {hosts.length>0&&<details><summary>Cited domains · {hosts.length}</summary><DataTable name="citations" columns={["Domain","Supplied answers containing URL"]} rows={hosts}/></details>}
       {current&&loaded&&<div className="splitStats"><span>Branded queries <b>{current.matching.length}</b></span><span>Other queries <b>{rows.length-current.matching.length}</b></span><span>Branded clicks <b>{current.clicks}</b></span>{!!current.samples&&<span>Provided answers with brand <b>{current.mentioned} / {current.samples}</b></span>}</div>}
       {!loaded && (
