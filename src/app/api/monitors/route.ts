@@ -1,3 +1,4 @@
+import { access } from "../../../lib/report-access";
 import { auth } from "../../../../auth";
 import { connectionDB, limit } from "../../../lib/connections";
 import { metaOrigin } from "../../../lib/meta-session";
@@ -25,11 +26,27 @@ export async function POST(req: Request) {
     const text = await req.text();
     if (text.length > 4096) return reply({}, 413);
     const b = JSON.parse(text);
-    if (typeof b.project !== "string" || !b.project || b.project.length > 80)
+    if (
+      typeof b.project !== "string" ||
+      (!b.project && b.action !== "shared") ||
+      b.project.length > 80
+    )
       return reply({}, 400);
     const db = await connectionDB();
     if (b.action !== "list" && !(await limit(db, owner, "monitors", 12)))
       return reply({ message: "Try again in a minute." }, 429);
+    if (["grant", "readers", "shared", "revoke"].includes(b.action)) {
+      const result = await access(db as unknown as Store, owner, b);
+      return result
+        ? reply(result)
+        : reply(
+            {
+              message:
+                "Check the member code, active readers and project. Up to 10 readers per project.",
+            },
+            400,
+          );
+    }
     const rows = await manage(db as unknown as Store, owner, b.project, b);
     return rows
       ? reply({ rows })

@@ -271,13 +271,13 @@ function KeywordView({
       window.removeEventListener("resize", close);
     };
   }, [menu]);
-  async function enrich(keys: string[]) {
+  async function enrich(keys: string[],retry=false) {
     if (busy || !nav.connected) return;
     const missing = [...new Set(keys.map(keywordKey))].filter(
-      (k) => !metrics.has(k),
+      (k) => retry ? metrics.has(k)&&metrics.get(k)?.volume==null : !metrics.has(k),
     );
     const version=revision.current
-    const keywords = publicBatch(missing,metrics)
+    const keywords = publicBatch(missing,retry?new Map():metrics)
     if (!keywords.length)
       return say(
         missing.length
@@ -366,6 +366,7 @@ function KeywordView({
           >
             {busy ? "Loading…" : "Load volume"}
           </button>
+          {keys.some(k=>metrics.has(keywordKey(k))&&metrics.get(keywordKey(k))?.volume==null)&&<button type="button" disabled={busy} onClick={()=>enrich(keys,true)}>Retry missing volume</button>}
         </>
       ) : nav.checking ? (
         <span>Checking access…</span>

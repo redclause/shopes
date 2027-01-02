@@ -12,7 +12,7 @@ import {
 } from "../src/lib/monitoring.ts";
 function setup() {
   const conn = new DatabaseSync(":memory:");
-  for (const name of ["0001_workspace", "0004_monitors"])
+  for (const name of ["0001_workspace", "0004_monitors", "0005_report_access"])
     conn.exec(
       readFileSync(
         new URL("../migrations/" + name + ".sql", import.meta.url),
@@ -165,4 +165,55 @@ test("rank reads only exact matching property and keyword, missing observations 
   const result = await readRank(job, "test", send);
   assert.equal(result.value, "No reported data");
   assert.deepEqual(changes(result, { position: 1 }), []);
+});
+import { access, memberCode } from "../src/lib/report-access.ts";
+test("report readers are limited to authorized summaries, revocation and expiry", async () => {
+  const db = setup();
+  const viewer = await memberCode("client");
+  const grant = { action: "grant", viewer, label: "Reviewer", project: "1" };
+  const shared = { action: "shared", project: "" };
+  db.conn.exec(
+    "INSERT INTO snapshots VALUES ('a','1','a1','audit',500,8,71,'private details')",
+  );
+  assert.equal(await access(db, "outsider", grant), false);
+  assert.equal(await access(db, "client", grant), false);
+  assert.equal((await access(db, "a", grant, 100)).readers.length, 1);
+  assert.equal((await access(db, "b", shared, 120)).reports.length, 0);
+  const r = await access(db, "client", shared, 120);
+  assert.equal(r.reports[0].health, 71);
+  assert.equal(r.reports.length, 1);
+  assert.ok(!JSON.stringify(r).includes("private details"));
+  assert.equal(await access(db, "b", { ...grant, action: "revoke" }), false);
+  assert.equal(
+    (await access(db, "client", shared, 100 + 30 * day)).reports.length,
+    0,
+  );
+  await access(db, "a", { ...grant, action: "revoke" }, 150);
+  assert.equal((await access(db, "client", shared, 160)).reports.length, 0);
+});
+test("link evidence strips query parameters and detects changed anchors", async () => {
+  const job = {
+    target: "https://other.test/news",
+    origin: "https://a.test",
+    kind: "link",
+  };
+  const read = async (name) =>
+    readPublic(job, async (url, mode) => ({
+      status: 200,
+      finalUrl: url,
+      html:
+        mode === "robots"
+          ? ""
+          : '<a href="https://a.test/items?src=foo" rel="sponsored">' +
+            name +
+            "</a>",
+    }));
+  const a = await read("Catalog"),
+    b = await read("Shop");
+  assert.deepEqual(a.link, {
+    anchor: "Catalog",
+    destination: "https://a.test/items",
+    nofollow: true,
+  });
+  assert.deepEqual(changes(b, a), ["Anchor text changed"]);
 });
