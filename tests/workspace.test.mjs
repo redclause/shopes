@@ -12,7 +12,7 @@ import {
 } from "../src/lib/crawl.ts";
 import { report } from "../src/lib/ads-planner.ts";
 import { performanceReport, queryPages } from "../src/lib/search-console.ts";
-import { clean, matches } from "../src/lib/workspace.ts";
+import { clean, matches, projectProperty } from "../src/lib/workspace.ts";
 const url = "https://store.example.com";
 function storage() {
   const conn = new DatabaseSync(":memory:");
@@ -221,4 +221,19 @@ test("keyword library deduplicates additions and isolates projects and owners",a
  assert.deepEqual((await call("b",undefined,path)).data,[]);
  assert.deepEqual(JSON.parse((await call("a",undefined,path)).data[0].payload).keywords,["blue","red"]);
  assert.equal((await call("a",{...change,keywords:Array.from({length:250},(_,i)=>String(i))})).status,400);
+});
+
+test("a store picks its own domain regardless of property order", () => {
+  const exact = "sc-domain:store.example.com";
+  const list = ["sc-domain:example.com", url + "/sale/", url + "/", exact];
+  assert.equal(projectProperty(url, list), exact);
+  assert.equal(projectProperty(url, list.reverse()), exact);
+  assert.equal(projectProperty(url, list.slice(1)), url + "/");
+});
+
+test("a store does not silently report parent, path or sibling traffic", () => {
+  const sites = ["sc-domain:example.com", url + "/sale/", "https://other.example.com/", "sc-creator-profile:youtube.com/a"];
+  assert.equal(projectProperty(url, sites), undefined);
+  assert.equal(projectProperty("", sites), undefined);
+  assert.equal(matches(url, sites[0]), true);
 });
