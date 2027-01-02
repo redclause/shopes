@@ -27,6 +27,8 @@ import { useScope, countries } from "./Scope";
 import { api } from "./AccountProjects";
 import { keywordKey, type Plan } from "../lib/ads-planner";
 import { classifyIntent } from "../app/keyword-research/engine";
+import ContentIdeas from "./ContentIdeas";
+import { DiscoverGrant, ConnectionNotice } from "./Connections";
 import InfoTip from "./InfoTip";
 
 type Entry = Plan["rows"][number] & { currency: string };
@@ -34,7 +36,9 @@ type Account = { customer: string; manager: string; name: string };
 type Props = ComponentProps<typeof DataTable> & { plan?: Plan };
 export const KeywordNav = createContext({
   connected: false,
-  write: (_k: string) => {},
+  checking: false,
+  error: "",
+  write: (_k: string, _notes?: string) => {},
   research: (_k: string) => {},
 });
 function text(cell: ReactNode): string {
@@ -123,7 +127,7 @@ async function request(body: object) {
 function intent(k: string) {
   const value = classifyIntent(k, /[ა-ჰ]/.test(k) ? "Georgian" : "English");
   return value === "Unclassified" ? (
-    "N/A"
+    <span title="Not enough context to determine search intent">—</span>
   ) : (
     <span key="intent" className="kwIntent" title={value} aria-label={value}>
       {value[0]}
@@ -162,7 +166,20 @@ function KeywordView({
     [busy, wait] = useState(false);
   const [accounts, list] = useState<Account[]>([]),
     [account, pick] = useState("");
+  const [segment, filter] = useState("All");
   const [stored, save] = useState(new Map<string, Entry>());
+  useEffect(() => {
+    function invalidate(e: Event) {
+      if ((e as CustomEvent).detail === "ads") {
+        save(new Map());
+        list([]);
+        pick("");
+        say("");
+      }
+    }
+    window.addEventListener("connections:update", invalidate);
+    return () => window.removeEventListener("connections:update", invalidate);
+  }, []);
   const metrics = useMemo(
     () =>
       plan
@@ -175,25 +192,51 @@ function KeywordView({
         : stored,
     [plan, stored],
   );
+  const anchor = useRef<HTMLButtonElement | null>(null);
   const pop = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!menu) return;
     const close = () => open(null);
     function outside(e: Event) {
-      if (!pop.current?.contains(e.target as Node)) close();
+      if (
+        !pop.current?.contains(e.target as Node) &&
+        !anchor.current?.contains(e.target as Node)
+      )
+        close();
     }
     function escape(e: KeyboardEvent) {
-      if (e.key === "Escape") close();
+      if (e.key === "Escape") {
+        close();
+        anchor.current?.focus({ preventScroll: true });
+      }
     }
     document.addEventListener("pointerdown", outside);
     document.addEventListener("keydown", escape);
-    window.addEventListener("scroll", outside, true);
+    function reposition() {
+      const button = anchor.current;
+      if (!button?.isConnected) return close();
+      const b = button.getBoundingClientRect();
+      if (
+        b.bottom < 0 ||
+        b.top > innerHeight ||
+        b.right < 0 ||
+        b.left > innerWidth
+      )
+        return close();
+      if (pop.current) {
+        pop.current.style.left =
+          Math.max(8, Math.min(innerWidth - 252, b.left)) + "px";
+        pop.current.style.top =
+          Math.max(8, Math.min(innerHeight - 300, b.bottom + 4)) + "px";
+      }
+    }
+    window.addEventListener("scroll", reposition, true);
     window.addEventListener("resize", close);
     pop.current?.querySelector("button")?.focus({ preventScroll: true });
     return () => {
       document.removeEventListener("pointerdown", outside);
       document.removeEventListener("keydown", escape);
-      window.removeEventListener("scroll", outside, true);
+      window.removeEventListener("scroll", reposition, true);
       window.removeEventListener("resize", close);
     };
   }, [menu]);
@@ -296,10 +339,12 @@ function KeywordView({
             {busy ? "Loading…" : "Load volume"}
           </button>
         </>
+      ) : nav.checking ? (
+        <span>Checking access…</span>
+      ) : nav.error ? (
+        <ConnectionNotice error={nav.error} />
       ) : (
-        <a href="/dashboard#integrations">
-          Connect Shopes Discover for volume →
-        </a>
+        <DiscoverGrant />
       )}
       <span>
         {countries[country as keyof typeof countries]} · Monthly searches
@@ -310,27 +355,50 @@ function KeywordView({
         currency. PD is the paid competition index, 0–100. Organic difficulty
         requires independent ranking data. Intent is estimated from wording.
       </InfoTip>
-      <small>Public phrases only · up to 100</small>
+      {nav.connected && (
+        <small>
+          {Math.min(keys.length, 100)} public{" "}
+          {keys.length === 1 ? "phrase" : "phrases"} · on request
+        </small>
+      )}
     </div>
   );
   const currency = plan?.currency || metrics.values().next().value?.currency;
-  const expanded = useMemo(
+  const details = useMemo(
     () =>
       rows.map((row) => {
         const cells = typeof row === "function" ? row() : row,
-          k = text(cells[0]),
-          m = metrics.get(keywordKey(k));
-        return [
-          cells[0],
-          intent(k),
-          m?.volume ?? "N/A",
-          m?.cpc == null ? "N/A" : Number(m.cpc.toFixed(6)),
-          m?.paidIndex ?? "N/A",
-          "N/A",
-          ...cells.slice(1),
-        ];
+          k = text(cells[0]);
+        return { cells, k, key: keywordKey(k), label: intent(k) };
       }),
-    [rows, metrics],
+    [rows],
+  );
+  const hasDemand = metrics.size > 0 || !!plan;
+  const expanded = useMemo(
+    () =>
+      details
+        .filter(({ k, key }) => {
+          if (segment === "Questions")
+            return /[?？]$|^(how|what|where|why|who|when|which|can|is|does|are|როგორ|რა|როდის|რატომ|სად|რომელი|ვინ)\s/iu.test(
+              k,
+            );
+          if (segment === "Long tail") return k.trim().split(/\s+/).length >= 4;
+          if (segment === "With volume")
+            return metrics.get(key)?.volume != null;
+          return true;
+        })
+        .map(({ cells, key, label }) => {
+          const m = metrics.get(key);
+          return [
+            cells[0],
+            label,
+            m?.volume ?? "—",
+            m?.cpc == null ? "—" : Number(m.cpc.toFixed(6)),
+            m?.paidIndex ?? "—",
+            ...cells.slice(1),
+          ];
+        }),
+    [details, metrics, segment, hasDemand],
   );
   const k = detail?.keyword || "",
     m = metrics.get(keywordKey(k));
@@ -344,9 +412,32 @@ function KeywordView({
     "Volume",
     currency ? "CPC (" + currency + ")" : "CPC",
     "PD",
-    "SEO Difficulty",
     ...columns.slice(1),
   ];
+  const quick = (
+    <div className="kwQuick">
+      {[
+        ...(plan || columns.includes("Ranking URL")
+          ? []
+          : ["All", "Questions"]),
+        "Long tail",
+        ...(hasDemand ? ["With volume"] : []),
+      ].map((x) => (
+        <button
+          type="button"
+          aria-pressed={segment === x}
+          key={x}
+          onClick={() => filter(segment === x ? "All" : x)}
+        >
+          {x}
+        </button>
+      ))}
+      {segment !== "All" && <small>{expanded.length} keywords</small>}
+    </div>
+  );
+  useEffect(() => {
+    if (!hasDemand && segment === "With volume") filter("All");
+  }, [segment, hasDemand]);
   const action = (keyword: string) => (
     <button
       type="button"
@@ -354,6 +445,11 @@ function KeywordView({
       aria-label={"Actions for " + keyword}
       aria-expanded={menu?.keyword === keyword}
       onClick={(e) => {
+        if (menu?.keyword === keyword) {
+          open(null);
+          return;
+        }
+        anchor.current = e.currentTarget;
         const b = e.currentTarget.getBoundingClientRect();
         open({
           keyword,
@@ -369,7 +465,7 @@ function KeywordView({
     if (!menu) return;
     const { keyword } = menu;
     open(null);
-    if (kind === "write") return nav.write(keyword);
+
     if (kind === "ideas") return nav.research(keyword);
     if (kind === "copy") {
       if (!navigator.clipboard) return window.prompt("Copy keyword", keyword);
@@ -384,7 +480,9 @@ function KeywordView({
   return (
     <>
       {message && !detail && <p role="status">{message}</p>}
+      {quick}
       <DataTable
+        unavailable={hasDemand ? [] : [2, 3, 4]}
         {...props}
         columns={headers}
         rows={expanded}
@@ -437,45 +535,116 @@ function KeywordView({
           </div>,
           document.body,
         )}
-      {detail && (
-        <Drawer title={k} close={() => inspect(null)}>
-          {detail.kind === "track" ? (
-            <Track keyword={k} />
-          ) : detail.kind === "list" ? (
-            <Selection
-              keys={[k]}
-              clear={() => inspect(null)}
-              reuse={(keys) => {
-                inspect(null);
-                nav.research(keys[0]);
-              }}
-            />
-          ) : (
-            <>
-              {!m && !plan && toolbar([k])}
-              {message && <p role="status">{message}</p>}
-              {found && (
-                <dl className="kwDetails">
-                  {headers.slice(1).map((h, i) => (
-                    <div key={h}>
-                      <dt>{h}</dt>
-                      <dd>{text(found[i + 1])}</dd>
-                    </div>
-                  ))}
-                </dl>
-              )}
-              {m?.group && keywordKey(m.group) !== keywordKey(k) && (
-                <p>Grouped with {m.group}</p>
-              )}
-              {m && m.history.length > 0 && (
-                <DataTable
-                  columns={["Month", "Searches"]}
-                  rows={m.history.map((h) => [h.date, h.searches ?? "N/A"])}
-                />
-              )}
-            </>
-          )}
-        </Drawer>
+      {detail?.kind === "write" ? (
+        <ContentIdeas
+          keyword={k}
+          volume={m?.volume}
+          close={() => inspect(null)}
+          write={(title, description) => {
+            inspect(null);
+            nav.write(title, description);
+          }}
+        />
+      ) : (
+        detail && (
+          <Drawer title={k} close={() => inspect(null)}>
+            {detail.kind === "track" ? (
+              <Track keyword={k} />
+            ) : detail.kind === "list" ? (
+              <Selection
+                keys={[k]}
+                clear={() => inspect(null)}
+                reuse={(keys) => {
+                  inspect(null);
+                  nav.research(keys[0]);
+                }}
+              />
+            ) : (
+              <>
+                <div className="kwQuick">
+                  <button
+                    type="button"
+                    onClick={() => inspect({ keyword: k, kind: "write" })}
+                  >
+                    Generate content
+                  </button>
+                  <button onClick={() => inspect({ keyword: k, kind: "list" })}>
+                    Save keyword
+                  </button>
+                  <button
+                    onClick={() => {
+                      inspect(null);
+                      nav.research(k);
+                    }}
+                  >
+                    Related ideas
+                  </button>
+                </div>
+                {found && (
+                  <dl className="kwFacts">
+                    {headers.slice(1).map((h, i) => {
+                      const cell = found[i + 1],
+                        v = text(cell);
+                      if (!v || v === "—" || v === "N/A") return null;
+                      return (
+                        <div key={h}>
+                          <dt>{h}</dt>
+                          <dd>
+                            {h === "Intent" &&
+                            isValidElement<{ title: string }>(cell) ? (
+                              cell.props.title
+                            ) : h === "Ranking URL" && isValidElement(cell) ? (
+                              <span onClick={() => inspect(null)}>{cell}</span>
+                            ) : (
+                              v
+                            )}
+                          </dd>
+                        </div>
+                      );
+                    })}
+                  </dl>
+                )}
+                <div className="kwSource">
+                  <strong>Search demand</strong>
+                  {!m && !plan && toolbar([k])}
+                  {!m && !plan && !nav.connected && (
+                    <p>
+                      Connect to check monthly volume, cost per click and paid
+                      competition.
+                    </p>
+                  )}
+                  {m?.volume == null && m && (
+                    <p>
+                      No monthly volume was returned for this phrase and market.
+                      Try a broader term.
+                    </p>
+                  )}
+                  {m && (
+                    <small>
+                      {m.cpc == null || m.paidIndex == null
+                        ? "Some bid or competition data is unavailable. "
+                        : ""}
+                      PD measures paid competition.
+                    </small>
+                  )}
+                  <small>
+                    Organic difficulty needs independent ranking data.
+                  </small>
+                </div>
+                {message && <p role="status">{message}</p>}
+                {m?.group && keywordKey(m.group) !== keywordKey(k) && (
+                  <p>Grouped with {m.group}</p>
+                )}
+                {m && m.history.length > 0 && (
+                  <DataTable
+                    columns={["Month", "Searches"]}
+                    rows={m.history.map((h) => [h.date, h.searches ?? "N/A"])}
+                  />
+                )}
+              </>
+            )}
+          </Drawer>
+        )
       )}
     </>
   );

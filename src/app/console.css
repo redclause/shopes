@@ -921,3 +921,39 @@ body .kwActions :is(button,a):is(:hover,:focus-visible){background:#eaf4ff;color
 .kwIntent{display:inline-block;text-align:center;width:23px;background:#e7f2ff;font-weight:650;color:var(--blue);border-radius:5px;padding:2px}
 body .work .line.kwTools .demandRun{color:white;background:var(--blue);border-color:var(--blue)}
 .work .kwTools small {color:var(--muted)}
+
+.work .kwQuick{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:12px 0}
+body .work .kwQuick button{border:1px solid #d3dfe9;background:#fff;color:#174068;font-size:13px;min-height:31px;padding:5px 11px;border-radius:5px}
+body .work .kwQuick button:is(:hover,[aria-pressed=true]){border-color:#96c5ed;background:#eaf4ff;color:#095da8}
+.kwQuick small,.kwSource small{color:#536982;font-size:12px}
+.kwQuick small{margin-left:auto}
+.kwFacts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(145px,100%),1fr));gap:1px;border-radius:6px;background:#dbe5ee;overflow:hidden;border:1px solid #dbe5ee}
+.kwFacts div{background:#fff;padding:14px;min-width:0;overflow-wrap:anywhere}
+.kwFacts dt{color:#52677f;font-size:12px}
+.kwFacts dd{margin:6px 0 0;font-size:17px;font-weight:650;font-variant-numeric:tabular-nums}
+.kwSource{display:grid;gap:9px;background:#f3f8fd;padding:14px;border-radius:6px;margin:16px 0}
+.kwSource p{margin:0}
+body .work dialog.ideaBox{position:fixed;inset:0;margin:auto;padding:0;color:#102e48;background:white;border:0;border-radius:6px;width:min(720px,96vw);max-width:96vw;max-height:94dvh;box-shadow:0 12px 50px #06192d32}
+.ideaBox::backdrop{background:rgb(8 25 45 / 56%)}
+.ideaBox>section{display:flex;flex-direction:column;max-height:94dvh;font-size:14px}
+.ideaBox header,.ideaBox footer,.ideaMeta,.ideaBox header small{display:flex;align-items:center;gap:10px}
+body .work .ideaBox header,.ideaBox footer{justify-content:space-between;background:white;padding:15px 22px;border-bottom:1px solid #dce4eb;position:static}
+body .work .ideaBox h2{font-size:21px;letter-spacing:0;line-height:1.25;margin:5px 0 0;overflow-wrap:anywhere;max-height:20dvh;overflow:auto}
+.ideaBox small,.ideaMeta{font-size:12px;color:#536982}
+.ideaBox header small{font-weight:650;letter-spacing:.06em}
+.ideaMeta{flex-wrap:wrap;justify-content:space-between}
+.ideaBody{overflow:auto;overscroll-behavior:contain;padding:18px 22px;display:grid;gap:14px}
+.ideaBody p{margin:0;color:#536982}
+.ideaBody>label{display:grid;gap:5px;font-weight:600}
+body .work .ideaBody :is(input:not([type=radio]),textarea){border:1px solid #bdccda;border-radius:5px;box-sizing:border-box;padding:9px 11px;width:100%;font-size:14px;font-weight:400;color:#123452;line-height:1.5;min-width:0;height:auto}
+.ideaBox fieldset{border:0;display:grid;gap:5px;padding:0;min-width:0;margin:0}
+.ideaBox legend{padding:0;margin-bottom:6px;font-weight:650}
+body .work .ideaBox fieldset label{display:flex;align-items:center;gap:10px;padding:10px;border:1px solid #dce4eb;cursor:pointer;border-radius:5px;overflow-wrap:anywhere;line-height:1.45}
+body .work .ideaBox label.chosen{background:#edf6ff;border-color:#71b3f0;color:#084e94}
+body .work .ideaBox input[type=radio]{width:16px;height:16px;flex:none;min-height:0;margin:0;accent-color:#1066bc}
+.ideaBox footer{border-top:1px solid #dce4eb;border-bottom:0;justify-content:flex-end;flex-wrap:wrap}
+body .work .ideaBox button{display:inline-flex;gap:7px;align-items:center;border:1px solid #d2dee8;background:white;color:#124578;min-height:34px;font-size:13px;padding:7px 10px;border-radius:5px}
+body .work .ideaBox button:hover{background:#eff7ff}
+body .work .ideaBox button.nextIdea{background:#1066bc;color:white;border-color:#1066bc}
+.ideaBox [role=status]:empty{display:none}
+@media(max-width:540px){body .work .ideaBox header,.ideaBox footer,.ideaBody{padding:12px}.ideaBody{gap:10px}body .work .ideaBox button{font-size:12px;padding:7px}.ideaBox footer{gap:5px}}

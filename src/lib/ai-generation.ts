@@ -1,4 +1,5 @@
 const tasks = new Map([
+ ["Article ideas",'Output a JSON array only with three distinct objects, each with a title (under 100 characters) and description (one short paragraph under 240 characters). Suggest specific article angles for the topic. No markdown or metrics.'],
   [
     "SEO titles",
     "Write three SEO titles under 90 characters, one per line. Only use words in the supplied topic and notes.",

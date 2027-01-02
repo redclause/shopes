@@ -3,6 +3,9 @@ import { connectionDB, limit } from "../../../lib/connections";
 import { metaOrigin } from "../../../lib/meta-session";
 import { payload, generate } from "../../../lib/ai-generation";
 export const dynamic = "force-dynamic";
+export function GET(){
+ return Response.json({configured:!!(process.env.SHOPES_FREE_AI_ACCOUNT_ID&&process.env.SHOPES_FREE_AI_TOKEN)},{headers:{"Cache-Control":"private, no-store"}})
+}
 export async function POST(request: Request) {
   const headers = { "Cache-Control": "private, no-store" };
   const fail = (message: string, status: number) =>

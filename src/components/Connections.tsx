@@ -74,7 +74,7 @@ export function useConnections(enabled = true) {
   }, [enabled]);
   return { status, error };
 }
-function useConsent() {
+export function useConsent() {
   const [message, say] = useState(""),
     [client, ready] = useState(""),
     [busy, wait] = useState(false),
@@ -152,6 +152,15 @@ function useConsent() {
   return { message, client, busy, enabled, connect, change };
 }
 
+export function DiscoverGrant(){
+ const [opened,set]=useState(false)
+ return opened?<ConsentButton/>:<button className="demandRun" onClick={()=>set(true)}>Connect Shopes Discover</button>
+}
+function ConsentButton(){
+ const {message,client,busy,enabled,connect}=useConsent()
+ return <div className="line"><button type="button" disabled={!client||busy||!enabled} onClick={()=>connect("ads")}>{busy?"Connecting…":"Allow access"}</button>
+ <small role="status">{message||(client&&!enabled?"Discover is unavailable.":"Request keyword metrics and read account details. No changes will be made.")}</small></div>
+}
 export function SearchGrant({ renew = false }: { renew?: boolean }) {
   const { message, client, busy, connect } = useConsent();
   return (
