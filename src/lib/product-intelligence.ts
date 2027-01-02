@@ -3,6 +3,12 @@ export type ProductData = {
   gtin?:string;
   sku?:string;
   htmlImages?:number;
+  photo?:string;
+  seoTitle?:string;
+  metaDescription?:string;
+  platform?:string;
+  color?:string;
+  size?:string;
   error?:string;
   url?: string;
   title?: string;
@@ -102,8 +108,8 @@ export function buildRecommendations(product: ProductData): ProductRecommendatio
   if (!product.imageCount) {
     recommendations.push({
       id: "images", priority: "Critical", category: "Visuals",
-      title: "Add clear product imagery",
-      detail: "Provide several distinct, high-resolution product views and ensure images load on mobile.",
+      title: product.source==="url"?"Verify product image markup":"Add clear product imagery",
+      detail: product.source==="url"?"No product photo could be linked to the listing markup. Check the Product image field and the visible gallery.":"Provide several distinct, high-resolution product views and ensure images load on mobile.",
     });
   } else if ((product.imagesWithAlt || 0) < product.imageCount) {
     recommendations.push({

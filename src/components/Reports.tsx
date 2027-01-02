@@ -373,7 +373,7 @@ export function QueryReport({ dashboard = false }: { dashboard?: boolean }) {
                 "Shopes Discover",
                 "Keyword Library",
                 "Brand Radar",
-                "Generative AI",
+                "AI Studio",
               ][i]
             }
           </button>

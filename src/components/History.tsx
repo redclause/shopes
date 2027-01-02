@@ -5,6 +5,7 @@ import { api } from "./AccountProjects";
 import { type QueryRow, type Snapshot, type AuditRow } from "../lib/workspace";
 import { range, changes, type Metric, type Point } from "../lib/trends";
 import Chart, { Tile, fmt } from "./Chart";
+import {actions,comparable} from "../lib/actions";
 import DataTable from "./DataTable";
 type Page = { source: string; url: string; anchor: string; rel: string };
 type RecordData = {
@@ -140,6 +141,7 @@ export default function History({ view }: { view: string }) {
   if (!project)
     return (
       <div className="paper">
+        <div className="onboarding"><a href="#projects"><strong>01</strong> Add a project</a><a href="#integrations"><strong>02</strong> Connect your data</a><a href="/audit"><strong>03</strong> Run a site audit</a></div>
         <h2>
           {domain ? "Public domain · " + domain : "Set up your workspace"}
         </h2>
@@ -188,7 +190,7 @@ export default function History({ view }: { view: string }) {
       .find(
         (x) =>
           x.data.property === a.data.property &&
-          x.data.period !== a.data.period,
+          comparable(a.data.period,x.data.period),
       );
   const audit = records.history
     .filter(keep)
@@ -248,6 +250,13 @@ export default function History({ view }: { view: string }) {
   const remove = (id: string) => (
     <button onClick={() => forget(id)}>Remove</button>
   );
+  const tasks=actions(now,past,product.map(x=>x.data),audit.map(x=>x.health).filter((v):v is number=>typeof v==="number").reverse(),rows.filter(r=>r[4]==="Missing").length)
+  const dashboard=<section className="paper actions">
+    <div className="line"><h2>Priority actions</h2><small>{tasks.length} findings</small><span className="push"/>{view!=="actions"&&<a href="#actions">View all →</a>}</div>
+    {tasks.length?<DataTable name="actions" columns={["Focus","Priority","Signal","Evidence","Next step"]} rows={tasks.slice(0,view==="actions"?tasks.length:4).map(t=>[t.subject,<span key="p" className={t.priority==="High"?"loss":""}>{t.priority}</span>,t.area,t.evidence,<a key="a" href={t.href} rel="noreferrer">{t.next} ↗</a>])}/>:<p>{!now.length&&!events.length&&!audit.length?"Save a report to see changes and opportunities.":"No actionable changes in the available observations."} <a href="#search">Review search activity →</a></p>}
+    <details><summary>How priorities are assigned</summary><p>High priority includes fewer clicks in comparable saved periods, missing links, declining health and stock risks. Search impressions belong to the site. A stock match requires at least two significant query terms in a saved product title. Confirm the ranking URL before taking action.</p></details>
+    </section>
+  if(view==="actions")return dashboard
   if (view === "rank")
     return (
       <section className="paper">
@@ -319,6 +328,11 @@ export default function History({ view }: { view: string }) {
           </div>
         ))}
       </div>
+      {view==="overview"&&dashboard}
+      {view==="history"&&<section className="paper"><h2>Recent activity</h2>
+       <DataTable name="activity" columns={["Report","Saved","Details"]} rows={[...events,...records.history.filter(keep).map(decode)].sort((a,b)=>b.saved-a.saved).map(x=>[x.kind,new Date(x.saved).toLocaleString(),x.data.title||x.data.name||x.data.period||(x.rows?x.rows+" pages":x.data.pages?.length+" sources")])}/>
+       {searches.length>0&&<><h2>Organic search reports</h2>{searches.map(x=><details key={x.id}><summary>{x.data.property} · {x.data.period} · {x.data.items.length} queries</summary><DataTable name="organic" columns={["Query","Clicks","Impressions","Position"]} rows={x.data.items.map(q=>[q.query,q.clicks,q.impressions,fmt(q.position)])}/></details>)}</>}
+      </section>}
       <details
         className="paper"
         open={view === "explorer" || view === "history"}

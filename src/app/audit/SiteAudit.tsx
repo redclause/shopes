@@ -100,6 +100,7 @@ export default function SiteAudit({
   url: string;
   edit: (url: string) => void;
 }) {
+  const [resolved,mark]=useState(new Set<string>())
   const findings = useRef(new Map<string, Finding[]>());
   const [detail, inspect] = useState<{ url: string; status: string }>();
   const [issue, focus] = useState("");
@@ -115,7 +116,7 @@ export default function SiteAudit({
     const controller = new AbortController();
     task.current = controller;
     const signal = controller.signal;
-    findings.current.clear();
+    findings.current.clear();mark(new Set());
     inspect(undefined);
     focus("");
     set([]);
@@ -435,6 +436,7 @@ export default function SiteAudit({
           {detail && selected && (
             <Drawer title="Page findings" close={() => inspect(undefined)}>
               <p style={{ overflowWrap: "anywhere" }}>{selected.url}</p>
+              <div className="line"><a href={"/audit?mode=page&url="+encodeURIComponent(selected.url)} target="_blank" rel="noreferrer">Recheck this page ↗</a><small>Review marks apply to this scan only and do not change its score.</small></div>
               <p>
                 HTTP {selected.status} · {selected.passed} checks passed
               </p>
@@ -473,6 +475,8 @@ export default function SiteAudit({
                     <p>{f.detail}</p>
                     <h3>How to fix</h3>
                     <p>{recommendation(f)}</p>
+                    {f.status!=="pass"&&<label><input type="checkbox" checked={resolved.has(selected.url+" "+f.id)} onChange={e=>{const next=new Set(resolved),id=selected.url+" "+f.id;if(e.target.checked)next.add(id);else next.delete(id);mark(next)}}/> Mark as resolved for review</label>}
+                    {f.status!=="pass"&&["title","description","canonical","duplicate-title","duplicate-description"].includes(f.id)&&<details><summary>Markup example</summary><code>{f.id.includes("title")?"<title>Product name – Brand</title>":f.id.includes("description")?'<meta name="description" content="Describe this specific product and its use.">':'<link rel="canonical" href="'+selected.url+'">'}</code></details>}
                     {f.id.startsWith("duplicate-") && (
                       <details>
                         <summary>Other affected URLs</summary>

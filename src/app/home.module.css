@@ -180,3 +180,30 @@
   .hero .copy h1 {font-size:clamp(29px, 8.5vw, 42px)}
   .jump {display:none}
 }
+.visual{position:relative;max-width:460px;width:100%;justify-self:center}
+.visual>svg{width:100%;display:block}
+.visual a{position:absolute;display:flex;gap:8px;align-items:center;font-size:13px;color:white;padding:9px 13px;border:1px solid #527f9d;background:#123554;border-radius:6px;box-shadow:0 5px 12px #081e3238;text-decoration:none}
+.visual a:hover{background:#164f82}
+.visual a svg{color:#65e7f0}
+.visual a:nth-of-type(1){top:17%;left:1%}
+.visual a:nth-of-type(2){top:43%;right:0}
+.visual a:nth-of-type(3){bottom:16%;left:8%}
+.copy input{min-width:0}
+.hero .copy h1{font-size:clamp(34px,3.6vw,52px);line-height:1.08;letter-spacing:-.04em}
+.hero>div{padding-block:clamp(30px,3vw,52px);grid-template-columns:minmax(0,1.3fr) minmax(0,1fr)}
+.copy form:focus-within{box-shadow:0 0 0 4px #36ccdf66}
+.copy form input:focus{outline:none}
+.features{gap:14px;border:none;background:transparent;overflow:visible}
+.features a{border:1px solid #d5e0ec;border-radius:6px;align-content:start;gap:8px 12px;padding:20px}
+.features a>svg:first-child{padding:7px;width:36px;height:36px;border-radius:6px;background:#eaf4ff;color:var(--blue)}
+.features p{font-size:14px;line-height:1.5}
+.features a:hover{border-color:#87b6de;box-shadow:0 4px 12px #1834540e}
+@media(prefers-reduced-motion:no-preference){
+ .beam{animation:inspectBag 2.6s ease-in-out alternate 2}
+ .visual a,.features a,.features a svg,.copy button svg{transition:transform .2s ease,background .2s,border-color .2s}
+ .features a:hover,.visual a:hover{transform:translateY(-2px)}
+ .features a:hover>svg:nth-child(3){transform:translate(2px,-2px)}
+ .copy button:hover svg{transform:translateX(3px)}
+}
+@keyframes inspectBag{0%{transform:translateY(-40px)}100%{transform:translateY(34px)}}
+@media(max-width:820px){.hero>div{grid-template-columns:minmax(0,1fr);gap:14px}.visual{display:none}.hero .copy h1{font-size:clamp(32px,7.8vw,42px)}.features{gap:9px}.features a{padding:14px}.features h3{font-size:16px}.title h2{font-size:20px}}

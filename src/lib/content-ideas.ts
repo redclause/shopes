@@ -59,13 +59,15 @@ export function starterIdeas(raw: string) {
           term +
           "” as the starting point for a task. List prerequisites, demonstrate the essential steps and close with a troubleshooting checklist.",
       };
+  const faq=ka?{title:subject+" — კითხვები და პასუხები",description:"უპასუხეთ მკითხველის კითხვებს თემაზე „"+term+"“. მიუთითეთ გამონაკლისები და გადამოწმების წყაროები."}:{title:subject+" — questions worth asking",description:"Address the questions a first-time reader would ask about “"+term+"”. Include exceptions and point to evidence for each answer."}
+  const mistakes=ka?{title:subject+" — რას მივაქციოთ ყურადღება",description:"„"+term+"“-ის მაგალითზე აჩვენეთ გავრცელებული შეცდომების ნიშნები, მიზეზები და მათი გამოსწორების გზა."}:{title:subject+" — pitfalls and how to avoid them",description:"Explain what can go wrong with “"+term+"”, how to spot a problem early and which corrective step to try first."}
   return {
     short,
     ideas: commercial
-      ? [compare, guide, steps]
+      ? [compare, guide, steps,faq,mistakes]
       : question
-        ? [guide, steps, compare]
-        : [guide, compare, steps],
+        ? [guide, steps, compare,faq,mistakes]
+        : [guide, compare, steps,faq,mistakes],
   };
 }
 export function parseIdeas(raw: string) {
@@ -77,7 +79,7 @@ export function parseIdeas(raw: string) {
   );
   if (
     !Array.isArray(data) ||
-    data.length !== 3 ||
+    data.length !== 5 ||
     data.some(
       (x) =>
         typeof x?.title !== "string" ||
@@ -87,7 +89,7 @@ export function parseIdeas(raw: string) {
         !x.description.trim() ||
         x.description.length > 650,
     ) ||
-    new Set(data.map((x) => x.title.trim().toLowerCase())).size !== 3
+    new Set(data.map((x) => x.title.trim().toLowerCase())).size !== 5
   )
     throw Error("Invalid ideas");
   return data.map(({ title, description }) => ({

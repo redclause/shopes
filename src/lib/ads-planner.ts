@@ -22,6 +22,7 @@ export type PlanInput = {
   seed: string;
   url: string;
   market: string;
+  extraMarkets?:string[];
   language: string;
 };
 
@@ -34,7 +35,8 @@ export function planRequest(input: PlanInput) {
   const customer = account(input.customer);
   const manager = input.manager.trim() ? account(input.manager) : "";
   if (
-    !Object.hasOwn(markets, input.market) ||
+    typeof input.market!=="string"||!Object.hasOwn(markets, input.market) ||
+    (input.extraMarkets!==undefined&&(!Array.isArray(input.extraMarkets)||input.extraMarkets.length>7||input.extraMarkets.some(x=>typeof x!=="string"||!Object.hasOwn(markets,x)))) ||
     !Object.hasOwn(languages, input.language)
   )
     throw Error("Choose a supported market and language.");
@@ -81,7 +83,7 @@ export function planRequest(input: PlanInput) {
     manager,
     body: {
       language: "languageConstants/" + input.language,
-      geoTargetConstants: ["geoTargetConstants/" + input.market],
+      geoTargetConstants: [...new Set([input.market,...(input.extraMarkets||[])])].map(id=>"geoTargetConstants/"+id),
       keywordPlanNetwork: "GOOGLE_SEARCH",
       includeAdultKeywords: false,
       pageSize: 100,

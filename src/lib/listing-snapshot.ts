@@ -14,7 +14,7 @@ export function listingSnapshot(html: string) {
     ) ||
     (!product.productSchema &&
       !product.price &&
-      !(product.description && product.imageCount))
+      !(product.description && (product.imageCount || product.htmlImages)))
   )
     throw Error(
       "This file lacks product details. Save the visible listing, not a sign-in or access screen.",

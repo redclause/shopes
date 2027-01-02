@@ -2,6 +2,7 @@
 import { useState, useRef, useEffect } from "react";
 import { X, Copy, Sparkles, Target, ArrowRight } from "lucide-react";
 import { starterIdeas, parseIdeas } from "../lib/content-ideas";
+import {classifyIntent} from "../app/keyword-research/engine";
 import { requestDraft } from "../lib/request-draft";
 
 export default function ContentIdeas({
@@ -130,6 +131,7 @@ export default function ContentIdeas({
           {starterIdeas(topic).short && (
             <p>Complete the phrase to make the suggestions more specific.</p>
           )}
+          <small>Estimated intent · {classifyIntent(topic,/[ა-ჰ]/.test(topic)?"Georgian":"English")}</small>
           <div className="ideaMeta">
             <strong>
               {generated ? "AI suggestions" : "Editorial templates"}

@@ -45,6 +45,7 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
         <div className={styles.content}>
           <ShopesBrand />
           <h1>{t("signIn")}</h1>
+          <p>Access your projects, saved reports and keyword lists.</p>
           <div className={styles.providers}>
             {facebook && (
               <form action={signInWithFacebook}>
