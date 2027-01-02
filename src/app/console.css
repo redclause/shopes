@@ -957,3 +957,17 @@ body .work .ideaBox button:hover{background:#eff7ff}
 body .work .ideaBox button.nextIdea{background:#1066bc;color:white;border-color:#1066bc}
 .ideaBox [role=status]:empty{display:none}
 @media(max-width:540px){body .work .ideaBox header,.ideaBox footer,.ideaBody{padding:12px}.ideaBody{gap:10px}body .work .ideaBox button{font-size:12px;padding:7px}.ideaBox footer{gap:5px}}
+@media (prefers-reduced-motion:no-preference) {
+ .work :is(button,a,summary),.kwActions :is(button,a){transition:background-color .16s ease,border-color .16s ease,color .16s ease,box-shadow .16s ease,transform .14s ease}
+ .work :is(button.primary,button[type=submit],button.nextIdea,button.demandRun):enabled:hover{box-shadow:0 3px 9px #1066bc30;transform:translateY(-1px)}
+ .work button:enabled:active{transform:scale(.98)}
+ .work :is(input,select,textarea){transition:box-shadow .15s ease,border-color .15s ease}
+ .work .matrix tbody td{transition:background-color .13s ease}
+ .work dialog.inspector[open]{animation:shopesDrawer .22s cubic-bezier(.2,.75,.3,1)}
+ .kwActions,.work .ideaBox[open],.work details[open]>div{animation:shopesAppear .18s cubic-bezier(.22,.7,.35,1)}
+ .work dialog[open]::backdrop{animation:shopesShade .2s ease}
+}
+@keyframes shopesAppear{from{opacity:0;transform:translateY(4px) scale(.992)}to{opacity:1;transform:none}}
+@keyframes shopesDrawer{from{opacity:0;translate:22px 0}to{opacity:1;translate:0 0}}
+@keyframes shopesShade{from{opacity:0}to{opacity:1}}
+@media(max-width:1050px){.rail:has(~ .work nav[aria-label="Product source"]){display:none}}

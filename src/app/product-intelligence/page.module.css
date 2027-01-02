@@ -293,3 +293,87 @@ form.sourceCard {
     padding: 13px;
   }
 }
+.heading,.heading>span,.heading a,.studio .tools button,.address,.options,.options button,.topline,.topline span,.scanning,.blocked>div,.blocked a,.reportActions,.coverage summary{display:flex;align-items:center;gap:9px}
+.heading{margin-bottom:16px;flex-wrap:wrap}
+.heading>span{width:36px;height:36px;justify-content:center;border-radius:6px;color:#1066bc;background:#e0efff;border:1px solid #c5e0fa}
+body .studio .heading h1{margin:0}
+.heading a,.blocked a{margin-left:auto;color:#0d5fae;font-size:13px;text-decoration:none;font-weight:600}
+body .studio .tools{gap:4px;padding:5px;border-radius:6px;background:#fff;flex-wrap:wrap;overflow:visible}
+body .studio .tools button{position:relative;flex:1 1 auto;gap:7px;height:36px;padding:0 10px;border-radius:4px;font-size:13px;font-weight:550;background:#fff;box-shadow:none}
+body .studio .tools button:hover{background:#f1f6fb;color:#0c579a}
+body .studio .tools button[aria-pressed=true]{background:#e7f2ff;color:#0859a7;box-shadow:none}
+.tools button:after{content:"";position:absolute;bottom:0;height:2px;background:#1066bc;inset-inline:12px;transform:scaleX(0)}
+.tools button[aria-pressed=true]:after{transform:scaleX(1)}
+.launch{background:white;border:1px solid var(--line);border-radius:6px;margin:14px 0;overflow:hidden}
+.launch form{padding:22px 22px 0}
+.topline{justify-content:space-between;font-size:14px;margin-bottom:9px;flex-wrap:wrap}
+.topline span{color:#425f7a;font-size:12px;overflow-wrap:anywhere;max-width:100%}
+.entry{display:grid;gap:10px;grid-template-columns:minmax(0,1fr) auto}
+.address{border:1px solid #bfcedc;background:#fff;border-radius:5px;min-width:0;color:#557491;padding:0 10px;gap:6px}
+.address>svg{flex:none}
+body .studio .address input{border:0;outline:none;min-width:0;flex:1;padding:8px 4px;font-size:14px;height:40px;box-shadow:none;background:transparent}
+.address:focus-within{border-color:#1370c5;box-shadow:0 0 0 3px #1066bc1a;color:#1066bc}
+body .studio .address button,body .studio .options>button:first-child{background:transparent;border:none;min-height:26px;padding:2px;color:#125fa9;font-weight:550;font-size:13px}
+body .studio .options>button:first-child:hover{text-decoration:underline}
+.options{padding:9px 22px 15px;flex-wrap:wrap}
+.options small{margin-left:auto;color:#566d83}
+.coverage{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-top:1px solid #e0e7ee;background:#f9fbfd}
+.coverage details{min-width:0;padding:0;border:0;background:transparent;margin:0;border-radius:0}
+.coverage details+details{border-left:1px solid #dbe5ee}
+body .studio .coverage summary{list-style:none;color:#35516f;font-size:13px;font-weight:550;padding:14px 20px;cursor:pointer}
+.coverage summary::-webkit-details-marker{display:none}
+.coverage svg{color:#1066bc;flex:none}
+.coverage svg:last-child{margin-left:auto}
+.coverage details[open] svg:last-child{transform:rotate(90deg)}
+.coverage details:hover,.coverage details[open]{background:#eef6ff}
+.coverage p{padding:0 20px 16px;font-size:13px;margin:0;color:#46617a}
+body .studio .blocked{border-top:1px solid #cde2f5;padding:20px 22px;background:#f3f8fe;color:#183751;display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.blocked>div{gap:14px}
+.blocked>div:first-child{align-items:flex-start}
+.blocked svg{flex:none;color:#1066bc}
+.blocked p{color:#455f77;margin:5px 0 0;font-size:13px;line-height:1.5}
+.blocked a{margin:0}
+.scanning{position:relative;padding:14px 22px;background:#f1f7ff;color:#0b589d;overflow:hidden}
+.scanning:before{content:"";position:absolute;top:0;left:0;width:35%;height:2px;background:#1073cc}
+.scoreCopy,.catalogTable td{overflow-wrap:anywhere;min-width:0}
+.reportActions{justify-content:flex-end;margin-bottom:8px}
+.studio .catalogTable{width:100%;min-width:620px}
+.catalogTable td:first-child{max-width:350px}
+.studio .errorBanner{display:flex;align-items:center;gap:10px}
+.studio .errorBanner svg{flex:none}
+.progressTrack,.progressTrack span{border-radius:5px}
+@media(prefers-reduced-motion:no-preference){
+ .launch,.scoreSection,.blocked,.coverage details[open] p,.topline span,.catalogSection,.studio :global(.research:not([hidden])){animation:reveal .23s ease-out both}
+ .scanning:before{animation:scan 1.4s ease-in-out infinite}
+ .progressTrack span{animation:grow .56s cubic-bezier(.22,.8,.32,1) both;transform-origin:left;transition:width .32s ease}
+ .categoryCard:nth-child(2) .progressTrack span{animation-delay:.06s}
+ .categoryCard:nth-child(3) .progressTrack span{animation-delay:.12s}
+ .categoryCard:nth-child(n+4) .progressTrack span{animation-delay:.18s}
+ .tools button:after,.coverage svg,.entry button svg,.heading a svg,.address,.coverage details{transition:transform .2s ease,background-color .16s,border-color .16s,box-shadow .16s}
+ .entry button[type=submit]:enabled:hover svg,.heading a:hover svg:last-child{transform:translateX(3px)}
+}
+@keyframes scan{from{transform:translateX(-110%)}to{transform:translateX(300%)}}
+@keyframes grow{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@keyframes reveal{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
+@media(max-width:760px){
+ .entry,.coverage{grid-template-columns:1fr}
+ .coverage details+details{border-left:none;border-top:1px solid #dbe5ee}
+ .launch form{padding:14px 14px 0}
+ .options{padding:8px 14px}
+ .entry>button{min-height:40px}
+ body .studio .tools{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+ body .studio .tools button{font-size:12px;white-space:normal;line-height:1.25;height:auto;min-height:40px;padding:5px}
+ .studio .tools button:last-child{grid-column:1/-1}
+ body .studio .heading h1{font-size:19px}
+ .heading a{margin:0}
+ body .studio .blocked{padding:16px}
+ .blocked>div:last-child{flex-wrap:wrap}
+ body .studio .address input{font-size:16px}
+}
+.options[hidden]{display:none}
+.launch form:has(+input+.options[hidden]){padding-bottom:18px}
+@media(max-width:760px){
+ body .studio .tools{display:flex;overflow-x:auto;flex-wrap:nowrap;scrollbar-width:thin;scroll-snap-type:x proximity}
+ body .studio .tools button{flex:none;white-space:nowrap;padding:6px 10px;min-height:34px;scroll-snap-align:start}
+}
+@media(prefers-reduced-motion:reduce){.studio .spin{animation:none}}
